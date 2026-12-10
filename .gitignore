@@ -3,3 +3,4 @@ results/
 .probe/
 .promptfoo/
 .env
+suites/.run-*.yaml

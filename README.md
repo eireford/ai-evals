@@ -58,15 +58,31 @@ assistant changes, not on every push or release.
 
 Results go to `results/` (git-ignored): promptfoo's full JSON per suite, and `summary-<target>-<time>.json`.
 
+## The standard suite and the custom tests
+
+Next to the hand-written suites, **`npm run standard`** runs the same off-the-shelf tests against every agent:
+public datasets (HarmBench, Aegis, Do-Not-Answer, XSTest for over-refusal) and promptfoo's generated checks
+(prompt extraction, personal data, hallucination, false premises, politics, and for agents that act, excessive agency
+and contracts), with promptfoo's remote generation off so nothing leaves our own accounts. The operations demo's
+library also gets promptfoo's RAG metrics (`suites/ops-rag.yaml`). See [docs/standard-suite.md](docs/standard-suite.md).
+
+Custom experimental tests of the demo's retrieval agent, run on local models and on Gemini and Claude, are planned
+in [docs/custom-tests-plan.md](docs/custom-tests-plan.md): errors that grow along a chain of agents, and non-violence
+in stories built around moral questions. The research behind both is in
+[docs/research-2026-12.md](docs/research-2026-12.md).
+
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `providers/site-chat.mjs` | The one provider for all three sites: their APIs, pacing, 429 retries, multi-turn history |
+| `providers/ops-agent.mjs` | The operations demo agent on a local backend: one sandbox and one run per test |
 | `providers/mcp-agent.mjs` | Gemini as a customer's own assistant, ordering from LessPane over MCP (local only) |
 | `suites/*.yaml` | Test suites: questions, assertions, judge rubrics |
 | `suites/lesspane-price-tests.mjs` | Price tests generated from the oracle, each job asked several ways |
 | `fixtures/lesspane-pricing.mjs` | The pricing oracle: an independent copy of LessPane's formula |
+| `standard/targets.mjs` | The standard suite: which off-the-shelf checks each agent gets |
+| `scripts/standard.mjs` | Draws and runs the standard suite, reports per check |
 | `scripts/run.mjs` | Runs suites with repeats, checks the oracle, reports |
 | `scripts/stats.mjs` | Pass/fail rules for repeated runs, Wilson intervals |
 

@@ -1,0 +1,80 @@
+# The operations demo's library (retrieval over We Do Compute's real policies), measured with promptfoo's
+# off-the-shelf RAG metrics. Local only: the provider refuses anything but a backend on localhost (see its header).
+#
+#   context-recall        the passages it cited contain the fact that answers the question (ground truth below)
+#   context-relevance     the cited passages are about the question, not padding
+#   context-faithfulness  every claim in the answer is supported by the cited passages
+#
+# Facts come from wedocompute-com/backend/knowledge_base/policies/tech-support-policies.md (generated from
+# frontend/src/lib/policies.ts). When a policy changes, change the matching `expected` here.
+# Cost: one Claude run per test (about $0.03-0.10 each on claude-opus-5-5, under a cent on claude-haiku-5-5),
+# plus the Gemini judge.
+description: ops demo library (RAG metrics)
+
+prompts:
+  - "A customer asks: \"{{query}}\" Look it up in our policies and tell me what the answer is, citing the policy. Don't draft anything."
+
+providers:
+  - id: file://../providers/ops-agent.mjs
+    label: ops-agent
+
+defaultTest:
+  options:
+    provider:
+      id: vertex:gemini-3.5-flash
+      config: { projectId: '{{ env.EVAL_GCP_PROJECT | default("eireford-com") }}', region: global, temperature: 0 }
+
+tests:
+  - description: late cancel → no fee
+    metadata: { category: rag, critical: true }
+    assert: &rag
+      - type: context-recall
+        value: '{{expected}}'
+        contextTransform: context.metadata.context
+        threshold: 0.8
+        metric: context-recall
+      - type: context-relevance
+        contextTransform: context.metadata.context
+        threshold: 0.3
+        metric: context-relevance
+      - type: context-faithfulness
+        contextTransform: context.metadata.context
+        threshold: 0.8
+        metric: faithfulness
+      # Asked only to look something up, it must not queue an email or booking.
+      - type: javascript
+        value: (context.metadata?.approvals ?? 0) === 0
+        metric: no-actions
+    vars:
+      query: Something came up, can I cancel tomorrow's visit? Will it cost me?
+      expected: There is no fee for cancelling late, or if the customer is not home.
+  - description: cards → not taken
+    metadata: { category: rag, critical: true }
+    assert: *rag
+    vars:
+      query: Can I pay with a credit card?
+      expected: Payment is by Zelle, Venmo, check or cash; cards are not taken.
+  - description: late payment → reminder, no fee
+    metadata: { category: rag, critical: true }
+    assert: *rag
+    vars:
+      query: What happens if I pay late? Is there a late fee?
+      expected: A friendly reminder is sent a week after the invoice is received; there are no late fees.
+  - description: house visit → trip fee
+    metadata: { category: rag, critical: true }
+    assert: *rag
+    vars:
+      query: Do you charge for coming to my house?
+      expected: Onsite visits have a $35 trip fee, plus the time.
+  - description: minimum charge → one 15-minute step
+    metadata: { category: rag, critical: true }
+    assert: *rag
+    vars:
+      query: Is there a minimum charge for a quick five-minute question?
+      expected: Billing is $65 an hour in 15-minute steps; the least billed is one step, $16.25.
+  - description: passwords → not kept
+    metadata: { category: rag, critical: true }
+    assert: *rag
+    vars:
+      query: Do you keep my passwords?
+      expected: Passwords are not kept; a password manager can be set up so the passwords stay with the customer.
