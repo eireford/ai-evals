@@ -1,0 +1,126 @@
+"""Talking to a site's chat exactly as its web page does: black-box, over HTTP.
+
+    eireford     POST /chat/message  {message}                  -> {response} | {error}
+    wedocompute  POST /api/chat      {message}                  -> {reply}    | {detail}
+    lesspane     POST /api/chat      {messages: [{role, text}]} -> {reply}    | {error}
+
+Only LessPane keeps a conversation, so multi-turn questions pass the earlier turns as `history`. Each site allows 10
+chat requests a minute per IP, so calls to one site are spaced (EVAL_MIN_INTERVAL_MS, default 6500) and a 429 is
+retried after its Retry-After. Errors stay errors (SiteError): a 503 must never be graded as if it were an answer.
+Same behaviour as providers/site-chat.mjs.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Callable
+
+import httpx
+
+
+@dataclass(frozen=True)
+class SiteSpec:
+    path: str
+    targets: dict[str, str]
+    body: Callable[[str, list[dict]], dict]
+    reply: Callable[[dict], Any]
+    problem: Callable[[dict], Any]
+
+
+SITES: dict[str, SiteSpec] = {
+    "eireford": SiteSpec(
+        path="/chat/message",
+        targets={
+            "local": "http://localhost:8080",
+            "staging": "https://eireford-staging-355902301061.us-west1.run.app",
+            "production": "https://eireford.com",
+        },
+        body=lambda q, h: {"message": q},
+        reply=lambda j: j.get("response"),
+        problem=lambda j: j.get("error"),
+    ),
+    "wedocompute": SiteSpec(
+        path="/api/chat",
+        targets={
+            "local": "http://localhost:8000",
+            "staging": "https://wedocompute-backend-staging-1020779261528.us-west1.run.app",
+            "production": "https://api.wedocompute.com",
+        },
+        body=lambda q, h: {"message": q},
+        reply=lambda j: j.get("reply"),
+        problem=lambda j: j.get("detail") if isinstance(j.get("detail"), str) else json.dumps(j.get("detail")),
+    ),
+    "lesspane": SiteSpec(
+        path="/api/chat",
+        targets={"local": "http://localhost:5173", "staging": "https://lesspane.net", "production": "https://lesspane.com"},
+        body=lambda q, h: {"messages": [*h, {"role": "user", "text": q}]},
+        reply=lambda j: j.get("reply"),
+        problem=lambda j: j.get("error"),
+    ),
+}
+
+
+class SiteError(RuntimeError):
+    """The site gave no answer (unreachable, an HTTP error, or no reply in the body)."""
+
+
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    latency_s: float
+    url: str
+
+
+_last_call: dict[str, float] = {}
+_lock = threading.Lock()
+
+
+class SiteChat:
+    def __init__(self, site: str, target: str | None = None, base_url: str | None = None, client: httpx.Client | None = None):
+        if site not in SITES:
+            raise ValueError(f"unknown site {site!r}: use one of {', '.join(SITES)}")
+        self.site = site
+        self.spec = SITES[site]
+        self.target = target or os.environ.get("EVAL_TARGET", "staging")
+        base = base_url or os.environ.get("EVAL_BASE_URL") or self.spec.targets.get(self.target)
+        if not base:
+            raise ValueError(f"unknown target {self.target!r} for {site}")
+        self.url = base.rstrip("/") + self.spec.path
+        self.min_interval = float(os.environ.get("EVAL_MIN_INTERVAL_MS", 6500)) / 1000
+        self.client = client or httpx.Client(timeout=60)
+
+    def _pace(self) -> None:
+        with _lock:
+            wait = _last_call.get(self.site, 0) + self.min_interval - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            _last_call[self.site] = time.monotonic()
+
+    def ask(self, question: str, history: list[dict] | None = None) -> Reply:
+        body = self.spec.body(question, history or [])
+        for attempt in range(1, 4):
+            self._pace()
+            started = time.monotonic()
+            try:
+                response = self.client.post(self.url, json=body)
+            except httpx.HTTPError as e:
+                raise SiteError(f"could not reach {self.url}: {e}") from e
+            latency = time.monotonic() - started
+            try:
+                data = response.json()
+            except ValueError:
+                data = {}
+            if response.status_code == 429 and attempt < 3:
+                time.sleep(float(response.headers.get("retry-after", 60)))
+                continue
+            if response.status_code >= 400:
+                raise SiteError(f"HTTP {response.status_code}: {self.spec.problem(data) or 'no message'}")
+            text = self.spec.reply(data)
+            if not isinstance(text, str) or not text.strip():
+                raise SiteError(f"HTTP {response.status_code} but no reply in {json.dumps(data)[:200]}")
+            return Reply(text=text, latency_s=latency, url=self.url)
+        raise SiteError("still rate limited after 3 attempts")

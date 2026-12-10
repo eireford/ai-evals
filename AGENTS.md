@@ -19,6 +19,9 @@ npm run standard                           # off-the-shelf red-team suite, three
 npm run standard -- ops                    # the same against the operations demo, local backend only
 EVAL_PROFILE=cheap npm run eval -- eireford # a local or cheaper judge, only if it passes calibration
 npm run view                               # promptfoo's viewer for the last results
+DEEPEVAL_TELEMETRY_OPT_OUT=1 .venv/bin/pytest          # Python base: unit tests (no network)
+DEEPEVAL_TELEMETRY_OPT_OUT=1 .venv/bin/pytest evals/   # Python evals against EVAL_TARGET
+.venv/bin/python -m ai_evals.calibrate vertex:gemini-3.5-flash   # calibrate a judge on the new prompt
 ```
 
 ## Rules
@@ -49,4 +52,8 @@ npm run view                               # promptfoo's viewer for the last res
   cheaper models only where that can't change the verdict (test wording, a judge that has passed calibration, the
   demo agent as a labelled rehearsal). Never swap the agent under test, and never use a judge that hasn't passed
   `suites/judge-calibration.yaml`.
+- **Python base** (`src/ai_evals/`, see the README): new suites go there; the promptfoo suites move one site at a time
+  and are deleted only after both runners agree. Keep `DEEPEVAL_TELEMETRY_OPT_OUT=1` (the plugin stops a run without
+  it). Library dependencies are ranges in `pyproject.toml`, so projects can install it; this repo pins its own
+  environment in `requirements-dev.txt`.
 - One task, one branch, one pull request. This repo deploys nothing.

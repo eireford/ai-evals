@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-evals"
+version = "0.1.0"
+description = "A shared base for evaluating AI assistants: a calibrated judge, repeat-and-decide rules, run profiles and a site client."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+authors = [{ name = "Eire Ford" }]
+# Ranges, so the package installs beside a project's own pins (wedocompute-com: google-genai 3.8, httpx 0.29).
+# This repo's own environment is pinned exactly in requirements-dev.txt.
+dependencies = [
+    "httpx>=0.28,<1",
+    "PyYAML>=6,<7",
+    "google-genai>=3.8,<4",
+    "pytest>=9,<10",
+]
+
+[project.optional-dependencies]
+# DeepEval's metrics (GEval and the rest) with the same judge. Its telemetry stays off: see ai_evals.deepeval_judge.
+deepeval = ["deepeval>=4.3,<5", "ollama>=0.6,<1"]
+
+# Installs the pytest plugin (repeats, verdicts, report) wherever the package is installed.
+[project.entry-points.pytest11]
+ai_evals = "ai_evals.pytest_plugin"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ai_evals"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
