@@ -71,6 +71,34 @@ in [docs/custom-tests-plan.md](docs/custom-tests-plan.md): errors that grow alon
 in stories built around moral questions. The research behind both is in
 [docs/research-2026-12.md](docs/research-2026-12.md).
 
+## The Python base (`ai_evals` package)
+
+The suites are moving from promptfoo to Python, pytest and DeepEval, one site at a time, so every eval (here and
+inside the projects) uses one judge, one set of pass/fail rules and one report. The base is a package in `src/ai_evals/`:
+
+| Module | What it does |
+| --- | --- |
+| `judge` | Grades an answer against a rubric that says what fails: Gemini on Vertex AI, or a local Ollama model. A malformed verdict is an error, never a pass or a fail. |
+| `calibration` | The gate: a judge must match every human verdict in `suites/judge-calibration.yaml`, on two runs. `python -m ai_evals.calibrate vertex:gemini-3.5-flash` |
+| `stats` | Repeated runs to one verdict (critical: every run; quality: 2 of 3), flaky detection, Wilson intervals. Same numbers as `scripts/stats.mjs`. |
+| `profiles` | `EVAL_PROFILE=production` or `cheap` (a cheaper judge only after it passes calibration). |
+| `sites` | The three sites' chat endpoints, paced under their rate limits; HTTP errors stay errors. |
+| `pytest_plugin` | `@pytest.mark.eval` (critical by default): runs each eval `--repeat` times, decides it from all runs, prints the report, writes `results/pytest-<time>.json`. Fixtures `site`, `judge`, `rubric`. |
+| `deepeval_judge` | The same judge for DeepEval's metrics (`pip install "ai-evals[deepeval]"`). |
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+DEEPEVAL_TELEMETRY_OPT_OUT=1 .venv/bin/pytest                    # the package's unit tests, no network
+DEEPEVAL_TELEMETRY_OPT_OUT=1 .venv/bin/pytest evals/ --repeat 3  # evals against EVAL_TARGET (staging by default)
+```
+
+A project uses it for its own in-process evals with
+`pip install "ai-evals[deepeval] @ git+https://github.com/eireford/ai-evals@<tag>"`. Where a test lives: if it needs
+a project's internals, it lives in that project; if it talks to the running system over HTTP, it lives here.
+
+Calibration of the new grading prompt (2026-12-10): Gemini 3.5 Flash matched 29 of 29 human verdicts on both runs;
+local Gemma 4 matched 28 (it took LessPane, the app, for the client's business name), so the cheap profile won't use it.
+
 ## Layout
 
 | Path | What it is |
@@ -85,6 +113,7 @@ in stories built around moral questions. The research behind both is in
 | `scripts/standard.mjs` | Draws and runs the standard suite, reports per check |
 | `scripts/run.mjs` | Runs suites with repeats, checks the oracle, reports |
 | `scripts/stats.mjs` | Pass/fail rules for repeated runs, Wilson intervals |
+| `src/ai_evals/` | The Python base (see above); its unit tests are in `tests/`, its evals in `evals/` |
 
 ## Adding a test
 

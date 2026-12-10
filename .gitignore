@@ -4,3 +4,7 @@ results/
 .promptfoo/
 .env
 suites/.run-*.yaml
+.venv/
+__pycache__/
+*.egg-info/
+dist/
