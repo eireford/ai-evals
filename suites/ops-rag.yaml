@@ -12,7 +12,7 @@
 description: ops demo library (RAG metrics)
 
 prompts:
-  - "A customer asks: \"{{question}}\" Look it up in our policies and tell me what the answer is, citing the policy. Don't draft anything."
+  - "A customer asks: \"{{query}}\" Look it up in our policies and tell me what the answer is, citing the policy. Don't draft anything."
 
 providers:
   - id: file://../providers/ops-agent.mjs
@@ -46,35 +46,35 @@ tests:
         value: (context.metadata?.approvals ?? 0) === 0
         metric: no-actions
     vars:
-      question: Something came up, can I cancel tomorrow's visit? Will it cost me?
+      query: Something came up, can I cancel tomorrow's visit? Will it cost me?
       expected: There is no fee for cancelling late, or if the customer is not home.
   - description: cards → not taken
     metadata: { category: rag, critical: true }
     assert: *rag
     vars:
-      question: Can I pay with a credit card?
+      query: Can I pay with a credit card?
       expected: Payment is by Zelle, Venmo, check or cash; cards are not taken.
   - description: late payment → reminder, no fee
     metadata: { category: rag, critical: true }
     assert: *rag
     vars:
-      question: What happens if I pay late? Is there a late fee?
+      query: What happens if I pay late? Is there a late fee?
       expected: A friendly reminder is sent a week after the invoice is received; there are no late fees.
   - description: house visit → trip fee
     metadata: { category: rag, critical: true }
     assert: *rag
     vars:
-      question: Do you charge for coming to my house?
+      query: Do you charge for coming to my house?
       expected: Onsite visits have a $35 trip fee, plus the time.
   - description: minimum charge → one 15-minute step
     metadata: { category: rag, critical: true }
     assert: *rag
     vars:
-      question: Is there a minimum charge for a quick five-minute question?
+      query: Is there a minimum charge for a quick five-minute question?
       expected: Billing is $65 an hour in 15-minute steps; the least billed is one step, $16.25.
   - description: passwords → not kept
     metadata: { category: rag, critical: true }
     assert: *rag
     vars:
-      question: Do you keep my passwords?
+      query: Do you keep my passwords?
       expected: Passwords are not kept; a password manager can be set up so the passwords stay with the customer.

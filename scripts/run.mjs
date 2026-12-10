@@ -83,6 +83,11 @@ const chosenJudge = PROFILE === 'cheap' ? judge() : null;
 function suiteFile(name) {
 	if (!chosenJudge) return SUITES[name];
 	const cfg = loadSuite(path.join(root, SUITES[name]));
+	// Calibration covers our own rubrics only. A suite graded by promptfoo's built-in model graders keeps its judge.
+	if (/"type":"(?:not-)?(?:context-|factuality|answer-relevance|g-eval|model-graded)/.test(JSON.stringify(cfg))) {
+		console.log(`${name}: uses promptfoo's built-in graders, which calibration doesn't cover; keeping its own judge.`);
+		return SUITES[name];
+	}
 	cfg.defaultTest = { ...cfg.defaultTest, options: { ...cfg.defaultTest?.options, provider: chosenJudge } };
 	const copy = path.join('suites', `.run-${name}.yaml`);
 	writeFileSync(path.join(root, copy), dump(cfg));
