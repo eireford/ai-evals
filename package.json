@@ -15,6 +15,7 @@
     "eval:lesspane": "node scripts/run.mjs lesspane",
     "eval:judge": "node scripts/run.mjs judge",
     "eval:agent": "EVAL_TARGET=local node scripts/run.mjs lesspane-agent",
+    "standard": "node scripts/standard.mjs",
     "test": "node --test scripts/*.test.mjs",
     "view": "promptfoo view"
   },
