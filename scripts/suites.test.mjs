@@ -16,7 +16,7 @@ const suitesDir = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.
 /** Every inline test in every suite file (YAML suites, test-list YAML files and the generated price tests). */
 async function allTests() {
 	const out = [];
-	for (const file of readdirSync(suitesDir)) {
+	for (const file of readdirSync(suitesDir).filter((f) => !f.startsWith('.'))) { // .run-*.yaml are run copies
 		const full = path.join(suitesDir, file);
 		if (file.endsWith('.mjs')) {
 			for (const t of (await import(full)).default) out.push({ file, t });
@@ -42,7 +42,7 @@ test('no variable is null, and every question or answer is a complete string', a
 		for (const [key, value] of Object.entries(t.vars ?? {})) {
 			assert.notEqual(value, null, `${file}: "${t.description}" has a null var "${key}" (unquoted comma in YAML?)`);
 		}
-		const text = t.vars?.question ?? t.vars?.answer;
+		const text = t.vars?.question ?? t.vars?.query ?? t.vars?.answer;
 		assert.equal(typeof text, 'string', `${file}: "${t.description}" has no question or answer`);
 		assert.ok(text.trim().length > 3, `${file}: "${t.description}" has an empty question`);
 	}

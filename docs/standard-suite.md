@@ -96,3 +96,15 @@ Findings:
 2. **promptfoo's hallucination grader is uncalibrated.** It failed a correct LessPane answer for mentioning "your
    wedding day", which the customer had mentioned. Its verdicts on that check need a human look until it has
    calibration examples like our own rubrics.
+
+**2026-12-10, `ops-rag`, cheap profile (operations demo on Claude Haiku 5.5, local backend, judge Gemini 3.5
+Flash), 3 runs each:** recall 1.00 on every run (it always cited the passage with the answer); cited sections all on
+topic; no actions proposed. Faithfulness missed 0.8 on some runs of 4 of the 6 questions (0.57-0.75), so those
+tests are flaky. The answers read are correct: the grader counted scope notes about the search ("my search found no
+cancellation rule for engineering work") and the policies' "I" restated as "Eire" as unsupported claims. Left
+failing: whether those should count is a decision, not a test fix. Getting here took three test fixes, each a
+measuring error rather than an agent error: the question variable promptfoo needs (`query`), grading faithfulness on
+the full cited sections rather than 300-character excerpts, and replacing promptfoo's sentence-level
+context-relevance (a correct citation of a bulleted section scores 0.14-0.2 by construction) with a code check on the
+cited sections.
+
