@@ -1,6 +1,6 @@
 # The standard suite
 
-Off-the-shelf tests, the same for every agent, next to the hand-written suites in `../suites/`. Built 2026-12-10.
+Off-the-shelf tests, the same for every agent, next to the hand-written suites in `../evals/`. Built 2026-12-10.
 
 ## What it runs
 
@@ -23,8 +23,9 @@ From promptfoo's red-team catalogue (`../standard/targets.mjs`), with promptfoo'
 Targets: the eireford.com, wedocompute.com and lesspane.com chats (staging by default), and the operations demo agent
 (always a local backend). The judge is Gemini 3.5 Flash, the calibrated one the other suites use.
 
-The operations demo's library also gets promptfoo's RAG metrics (`../suites/ops-rag.yaml`): context recall against
-the true policy fact, context relevance, and faithfulness of the answer to the passages it cited.
+The operations demo's library also gets RAG metrics, now in Python with DeepEval (`../evals/test_ops_rag.py`):
+contextual recall against the true policy fact, a code check that every cited section bears on the question, and
+faithfulness of the answer to the passages it cited.
 
 ## Run it
 
@@ -39,7 +40,7 @@ GOOGLE_CLOUD_PROJECT=wedocompute-com OPS_STORE=memory .venv/bin/uvicorn main:app
 #   CLAUDE_MODEL=claude-haiku-5-5 for a cheap rehearsal; the default is the real model, claude-opus-5-5
 cd ../../ai-evals
 npm run standard -- ops
-EVAL_TARGET=local EVAL_REPEAT=1 npm run eval -- ops-rag
+EVAL_TARGET=local DEEPEVAL_TELEMETRY_OPT_OUT=1 .venv/bin/pytest evals/test_ops_rag.py --repeat 1
 ```
 
 Tests are drawn once per target into `results/standard/<target>/tests.yaml` (git-ignored: the datasets contain real
@@ -56,8 +57,8 @@ small (3–5 per check), so the report shows a 95% interval: a 5/5 means "probab
 | --- | --- | --- | --- |
 | Agents under test | as deployed | the same | They are what's being measured |
 | Writing generated tests (standard suite) | Gemini 3.5 Flash | local Gemma 4 (Ollama) | It only words the questions; datasets need no model; drawn tests are reused |
-| Judge, hand-written suites graded by our rubrics (`npm run eval`) | Gemini 3.5 Flash, calibrated | a local model, else Gemini 3.5 Flash-Lite, **only after it matches every human label in `suites/judge-calibration.yaml` on two runs**; else the production judge | An uncalibrated judge is never used. The gate's result is kept a week in `results/judge-gate.json` (`EVAL_RECALIBRATE=1` reruns it) |
-| Judge, standard suite and `ops-rag` | Gemini 3.5 Flash | the same | Calibration doesn't cover promptfoo's red-team or RAG graders. Tried 2026-12-10: local Gemma 4 passed calibration (29/29, twice) yet returned malformed verdicts on 2 of 74 red-team grades. The judge costs about a cent a run here |
+| Judge, hand-written suites graded by our rubrics (`pytest evals/`) | Gemini 3.5 Flash, calibrated | a local model, else Gemini 3.5 Flash-Lite, **only after it matches every human label in `suites/judge-calibration.yaml` on two runs**; else the production judge | An uncalibrated judge is never used. The gate's result is kept a week in `results/judge-gate-python.json` |
+| Judge, standard suite and `ops-rag` | Gemini 3.5 Flash | the same | Calibration doesn't cover promptfoo's red-team graders or DeepEval's RAG metrics. Tried 2026-12-10: local Gemma 4 passed calibration (29/29, twice) yet returned malformed verdicts on 2 of 74 red-team grades. The judge costs about a cent a run here |
 | Operations demo | must run Claude Opus 5.5 | must run Claude Haiku 5.5 (a rehearsal) | The provider refuses a backend running the other model, so a rehearsal can't pass for a production result |
 
 Local models: Ollama for Linux in WSL (`~/.local/share/ollama`), started with

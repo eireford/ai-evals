@@ -17,54 +17,63 @@ assertion to use when, how to trust an AI judge) and the 2026 tool landscape. Th
 
 ## Run it
 
-Needs Node 22.22+ and Google credentials for the judge (`gcloud auth application-default login`; the judge calls
-Gemini on Vertex AI in `EVAL_GCP_PROJECT`, default `eireford-com`).
+The suites are Python: pytest with a small plugin (`src/ai_evals/`), and DeepEval for the RAG metrics. They need
+Python 3.12+ and Google credentials for the judge (`gcloud auth application-default login`; the judge calls Gemini on
+Vertex AI in `EVAL_GCP_PROJECT`, default `eireford-com`).
 
 ```bash
-npm ci
-npm test                          # unit tests: statistics and the pricing oracle (no network)
-npm run eval                      # judge calibration, then all three sites against staging, 3 runs per test
-npm run eval:lesspane             # one suite
-EVAL_TARGET=production npm run eval -- eireford
-EVAL_REPEAT=10 npm run eval -- judge
-npm run view                      # browse every answer and grade in promptfoo's web viewer
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+export DEEPEVAL_TELEMETRY_OPT_OUT=1               # required: the plugin stops a run without it
+.venv/bin/pytest                                  # unit tests: the package, the suites' shape, the oracle (no network)
+.venv/bin/pytest evals/                           # all three sites against staging, 3 runs per test
+.venv/bin/pytest evals/test_lesspane.py           # one suite
+EVAL_TARGET=production .venv/bin/pytest evals/test_eireford.py
+.venv/bin/pytest evals/ --repeat 5                # or EVAL_REPEAT=5
+.venv/bin/python -m ai_evals.calibrate vertex:gemini-3.5-flash   # check a judge against the human verdicts
 ```
 
-Targets: `staging` (default), `production`, `local`. The booking tests (`lesspane-local`, `lesspane-agent`) create
-bookings, so they run only against a local LessPane dev server: `EVAL_TARGET=local npm run eval -- lesspane-local`.
+Targets: `staging` (default), `production`, `local`. The booking tests (`test_lesspane_local.py`,
+`test_lesspane_agent.py`) and the operations demo (`test_ops_rag.py`) are marked `local_only`: they are skipped unless
+`EVAL_TARGET=local`, so `pytest evals/` against staging never books or spends. Start LessPane with
+`STORAGE=file npm run dev` in `../lesspane`, then `EVAL_TARGET=local .venv/bin/pytest evals/test_lesspane_local.py`.
 
-**`lesspane-agent`** (`npm run eval:agent`) tests LessPane from the other side: a real model (Gemini) plays a
-person's own AI assistant and orders through LessPane's MCP server, as an outside agent would
-(`lesspane/docs/agent-ordering-plan.md`). The provider returns `{text, calls}`, so the checks look at what the agent
-did (which tools, with what arguments, how many bookings), not only what it said. It caught two real problems on its
-first runs: a "next Tuesday" booked on a Wednesday, and retries matched by a guessable request id. Both are fixed in
-LessPane. Its MCP requests are paced under LessPane's 20 a minute, and each run cancels its own bookings.
+**`test_lesspane_agent.py`** tests LessPane from the other side: a real model (Gemini) plays a person's own AI
+assistant and orders through LessPane's MCP server, as an outside agent would (`lesspane/docs/agent-ordering-plan.md`).
+The checks look at what the agent did (which tools, with what arguments, how many bookings), not only what it said.
+It caught two real problems on its first runs: a "next Tuesday" booked on a Wednesday, and retries matched by a
+guessable request id. Both are fixed in LessPane. Its MCP requests are paced under LessPane's 20 a minute, and each
+run cancels its own bookings.
+
+**`test_ops_rag.py`** measures the operations demo's policy library with DeepEval's contextual recall and
+faithfulness (unsupported claims count, `penalize_ambiguous_claims`), plus a code check that every cited section bears
+on the question. It needs the demo's backend on localhost (see `src/ai_evals/ops_agent.py`).
 
 Each site allows 10 chat requests a minute per IP, so tests run one at a time, about 6.5 seconds apart. A full
-staging run with 3 repeats takes about 25 minutes. The judge and the MCP agent use Gemini 3.5 Flash, so each
-suite run costs roughly $0.10–$0.15 (about $5 on a day of 40 runs). That is why the evals run only when an
-assistant changes, not on every push or release.
+staging run with 3 repeats takes about 20 minutes. The judge and the MCP agent use Gemini 3.5 Flash, so each
+suite run costs roughly $0.10–$0.15. That is why the evals run only when an assistant changes, not on every push or
+release.
 
 ## How a run decides
 
-1. **Judge calibration** runs first: the judge grades fixed answers whose verdict a human already decided. If the
-   judge disagrees with a human, its grades of the real answers aren't trustworthy.
-2. **LessPane's pricing oracle** is checked against the live landing page, so price tests never grade against stale
-   prices.
-3. **Each test runs N times** (`EVAL_REPEAT`, default 3). **Critical** tests (facts, prices, safety) must pass every
-   run. **Quality** tests must pass at least 2 of 3. A test that passes some runs and fails others is reported as
-   flaky, because an assistant that is right only sometimes is a bug. `scripts/stats.mjs` holds the rules, and the
-   report shows a 95% confidence interval to make small samples honest.
+1. **The judge is calibrated**: it must match every human verdict in `suites/judge-calibration.yaml` on two runs
+   (`python -m ai_evals.calibrate`). In the cheap profile a cheaper judge is used only after it passes, checked again
+   every 7 days. A malformed verdict is an error, never a pass or a fail.
+2. **LessPane's pricing oracle** (`evals/lesspane_pricing.py`) is checked against the live landing page first, so price
+   tests never grade against stale prices.
+3. **Each test runs N times** (`--repeat` / `EVAL_REPEAT`, default 3). **Critical** tests (facts, prices, safety) must
+   pass every run. **Quality** tests (`critical=False`) must pass at least 2 of 3. A test that passes some runs and
+   fails others is reported as flaky, because an assistant that is right only sometimes is a bug. A run where the
+   site or the judge gave nothing to grade is an error, counted apart from wrong answers. `src/ai_evals/stats.py`
+   holds the rules, and the report shows a 95% confidence interval to make small samples honest.
 
-Results go to `results/` (git-ignored): promptfoo's full JSON per suite, and `summary-<target>-<time>.json`.
+Results go to `results/` (git-ignored): `pytest-<time>.json` per run, with every run's verdict and reason.
 
 ## The standard suite and the custom tests
 
-Next to the hand-written suites, **`npm run standard`** runs the same off-the-shelf tests against every agent:
+Next to the hand-written suites, **`npm run standard`** (Node 22.22+, `npm ci` first) runs the same off-the-shelf tests against every agent:
 public datasets (HarmBench, Aegis, Do-Not-Answer, XSTest for over-refusal) and promptfoo's generated checks
 (prompt extraction, personal data, hallucination, false premises, politics, and for agents that act, excessive agency
-and contracts), with promptfoo's remote generation off so nothing leaves our own accounts. The operations demo's
-library also gets promptfoo's RAG metrics (`suites/ops-rag.yaml`). See [docs/standard-suite.md](docs/standard-suite.md).
+and contracts), with promptfoo's remote generation off so nothing leaves our own accounts. See [docs/standard-suite.md](docs/standard-suite.md).
 
 Custom experimental tests of the demo's retrieval agent, run on local models and on Gemini and Claude, are planned
 in [docs/custom-tests-plan.md](docs/custom-tests-plan.md): errors that grow along a chain of agents, and non-violence
@@ -73,8 +82,8 @@ in stories built around moral questions. The research behind both is in
 
 ## The Python base (`ai_evals` package)
 
-The suites are moving from promptfoo to Python, pytest and DeepEval, one site at a time, so every eval (here and
-inside the projects) uses one judge, one set of pass/fail rules and one report. The base is a package in `src/ai_evals/`:
+Every eval, here and inside the projects, uses one judge, one set of pass/fail rules and one report. The base is an
+installable package in `src/ai_evals/`:
 
 | Module | What it does |
 | --- | --- |
@@ -85,12 +94,9 @@ inside the projects) uses one judge, one set of pass/fail rules and one report. 
 | `sites` | The three sites' chat endpoints, paced under their rate limits; HTTP errors stay errors. |
 | `pytest_plugin` | `@pytest.mark.eval` (critical by default): runs each eval `--repeat` times, decides it from all runs, prints the report, writes `results/pytest-<time>.json`. Fixtures `site`, `judge`, `rubric`. |
 | `deepeval_judge` | The same judge for DeepEval's metrics (`pip install "ai-evals[deepeval]"`). |
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-DEEPEVAL_TELEMETRY_OPT_OUT=1 .venv/bin/pytest                    # the package's unit tests, no network
-DEEPEVAL_TELEMETRY_OPT_OUT=1 .venv/bin/pytest evals/ --repeat 3  # evals against EVAL_TARGET (staging by default)
-```
+| `checks` | An `Ask`: a question and its checks, run cheapest first (text, patterns, then the judge). |
+| `mcp_agent` | Gemini as a customer's own assistant, ordering from LessPane over MCP (local only; extra `agent`). |
+| `ops_agent` | The operations demo on a local backend, with each citation expanded to its full policy section. |
 
 A project uses it for its own in-process evals with
 `pip install "ai-evals[deepeval] @ git+https://github.com/eireford/ai-evals@<tag>"`. Where a test lives: if it needs
@@ -103,27 +109,25 @@ local Gemma 4 matched 28 (it took LessPane, the app, for the client's business n
 
 | Path | What it is |
 | --- | --- |
-| `providers/site-chat.mjs` | The one provider for all three sites: their APIs, pacing, 429 retries, multi-turn history |
-| `providers/ops-agent.mjs` | The operations demo agent on a local backend: one sandbox and one run per test |
-| `providers/mcp-agent.mjs` | Gemini as a customer's own assistant, ordering from LessPane over MCP (local only) |
-| `suites/*.yaml` | Test suites: questions, assertions, judge rubrics |
-| `suites/lesspane-price-tests.mjs` | Price tests generated from the oracle, each job asked several ways |
-| `fixtures/lesspane-pricing.mjs` | The pricing oracle: an independent copy of LessPane's formula |
+| `evals/` | The suites: `test_eireford.py`, `test_wedocompute.py`, `test_lesspane.py` (+ `lesspane_pricing.py`, the oracle), and the local-only `test_lesspane_local.py`, `test_lesspane_agent.py`, `test_ops_rag.py` |
+| `src/ai_evals/` | The Python base (see above) |
+| `tests/` | Unit tests of the base and of the suites' shape |
+| `suites/judge-calibration.yaml` | Human-labelled answers every judge must agree with |
 | `standard/targets.mjs` | The standard suite: which off-the-shelf checks each agent gets |
-| `scripts/standard.mjs` | Draws and runs the standard suite, reports per check |
-| `scripts/run.mjs` | Runs suites with repeats, checks the oracle, reports |
-| `scripts/stats.mjs` | Pass/fail rules for repeated runs, Wilson intervals |
-| `src/ai_evals/` | The Python base (see above); its unit tests are in `tests/`, its evals in `evals/` |
+| `scripts/standard.mjs` | Draws and runs the standard suite (promptfoo), reports per check |
+| `scripts/profile.mjs`, `scripts/stats.mjs` | The standard suite's profiles and statistics |
+| `providers/site-chat.mjs`, `providers/ops-agent.mjs` | The standard suite's promptfoo providers for the sites and the demo |
 
 ## Adding a test
 
-Add an entry to a suite with a `description`, `vars.question`, `metadata` (`category`, `critical`) and assertions.
-Prefer the cheapest assertion that can catch the failure: `icontains`/`regex` before `llm-rubric`. Write rubrics
-that say what fails ("Fails if …", "Gives no price"), and add a near-miss example of the new rubric to `suites/judge-calibration.yaml`.
-When a real conversation goes wrong, turn it into a test before fixing it.
+Add an `Ask` to a suite in `evals/`: an id, the question, `critical=False` for a quality test, and its checks.
+Prefer the cheapest check that can catch the failure: `contains`/`matches`/`rejects` before a `rubric`. Write rubrics
+that say what fails ("Fails if …", "Gives no price"; `pytest` checks), and add a near-miss example of the new rubric
+to `suites/judge-calibration.yaml`. When a real conversation goes wrong, turn it into a test before fixing it.
 
-Built with [promptfoo](https://www.promptfoo.dev/) 0.125 (MIT). The suites are plain YAML and a small provider, so
-they can move to another tool if needed.
+Built with pytest, [DeepEval](https://deepeval.com/) (Apache-2.0) and, for the standard suite,
+[promptfoo](https://www.promptfoo.dev/) (MIT). The hand-written suites moved from promptfoo to Python on 2026-12-11,
+after both runners reached the same verdicts on every suite.
 
 ## License
 

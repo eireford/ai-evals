@@ -3,6 +3,11 @@
 A guide to the approach in this repository: why each piece is there, what the field calls it, and what to read
 next. It's written to learn from and to explain in an interview.
 
+> **Update, 2026-12-11:** the hand-written suites are now Python (pytest and DeepEval, in `evals/`), and the
+> promptfoo YAML suites, `scripts/run.mjs` and `fixtures/lesspane-pricing.mjs` named below are gone. The approach is
+> unchanged: the same questions, checks, repeat rules and calibrated judge. The pricing oracle is
+> `evals/lesspane_pricing.py`; only the off-the-shelf standard suite still runs on promptfoo. See the README.
+
 ## 1. Why AI needs different testing
 
 A normal test asks "is the output exactly X?". An AI assistant breaks that in four ways:

@@ -8,7 +8,7 @@ This is a phased plan. Each phase is useful on its own and builds on the last.
 
 ## Phase 1: release gate (done)
 
-Before tagging a release of any site with an assistant, run `npm run eval` against staging. A failing critical test
+Before tagging a release of any site with an assistant, run that site's suite against staging (`pytest evals/test_<site>.py`). A failing critical test
 blocks the release; a flaky one gets fixed or explained. This is in the hub's `docs/conventions.md`.
 
 ## Phase 2: nightly synthetic evals against production
