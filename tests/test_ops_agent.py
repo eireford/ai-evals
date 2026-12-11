@@ -28,10 +28,11 @@ def write(tmp_path, name, v, late, extra=""):
     (tmp_path / name).write_text(POLICY.format(v=v, extra=extra, late=late))
 
 
-def test_sections_skip_replaced_versions_and_keep_the_opening(tmp_path):
-    write(tmp_path, "fees.md", 2, "No late fees.")
+def test_sections_are_the_versions_in_force_on_the_day_and_keep_the_opening(tmp_path):
+    write(tmp_path, "fees.md", 2, "No late fees.", extra="effective: 2026-12-11\n")
     write(tmp_path, "fees.v1.md", 1, "A $10 late fee.", extra="replaced: 2026-12-11\n")
-    sections = load_sections(tmp_path)
+    assert load_sections(tmp_path, as_of="2026-12-10")["Fees: Late fee"] == "A $10 late fee."
+    sections = load_sections(tmp_path, as_of="2026-12-11")
     assert sections["Fees: Late fee"] == "No late fees."
     assert sections["Fees"] == "We Do Compute is me, Eire Ford: “I” means me."
     assert "generated" not in json.dumps(sections)
