@@ -60,3 +60,12 @@ def test_context_is_each_documents_opening_then_each_cited_section(tmp_path, mon
 def test_no_citations_is_graded_as_nothing_cited(tmp_path, monkeypatch):
     monkeypatch.setenv("EVAL_OPS_POLICIES", str(tmp_path))
     assert OpsAgent(client=backend([])).run("late?").context == [NO_CITATIONS]
+
+
+def test_the_calibrated_faithfulness_rubric_is_the_one_the_suite_builds():
+    from ai_evals.calibration import load_promptfoo_cases
+    from ai_evals.ops_agent import FAITHFULNESS
+
+    cases = [c for c in load_promptfoo_cases("suites/judge-calibration.yaml") if "ops faithfulness" in c.name]
+    assert len(cases) == 5 and sorted(c.should_pass for c in cases) == [False, False, False, True, True]
+    assert all(c.rubric.startswith(FAITHFULNESS) and "Tech support policies: Rates:" in c.rubric for c in cases)

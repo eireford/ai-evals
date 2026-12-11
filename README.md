@@ -44,9 +44,9 @@ It caught two real problems on its first runs: a "next Tuesday" booked on a Wedn
 guessable request id. Both are fixed in LessPane. Its MCP requests are paced under LessPane's 20 a minute, and each
 run cancels its own bookings.
 
-**`test_ops_rag.py`** measures the operations demo's policy library with DeepEval's contextual recall and
-faithfulness (unsupported claims count, `penalize_ambiguous_claims`), plus a code check that every cited section bears
-on the question. It needs the demo's backend on localhost (see `src/ai_evals/ops_agent.py`).
+**`test_ops_rag.py`** measures the operations demo's policy library with DeepEval's contextual recall, a code check
+that every cited section bears on the question, and faithfulness graded by our calibrated judge against the whole
+cited sections (rubric `ops-faithfulness` in the calibration set). It needs the demo's backend on localhost (see `src/ai_evals/ops_agent.py`).
 
 Each site allows 10 chat requests a minute per IP, so tests run one at a time, about 6.5 seconds apart. A full
 staging run with 3 repeats takes about 20 minutes. The judge and the MCP agent use Gemini 3.5 Flash, so each

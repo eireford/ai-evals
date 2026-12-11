@@ -26,6 +26,21 @@ import httpx
 
 LOCAL = "http://localhost:8000"
 NO_CITATIONS = "(The assistant cited no passages.)"
+# Faithfulness, graded by our own judge (calibrated: suites/judge-calibration.yaml, rubric ops-faithfulness) against
+# the whole cited text. DeepEval's FaithfulnessMetric first condenses the sources into a short list of "truths",
+# losing facts, so it failed correct answers (strict) or passed everything (default).
+FAITHFULNESS = (
+    "Every fact the answer states about the business (prices, fees, payment, rules, what is or isn't done) is given in, "
+    "or follows directly from, the policy text below. Rewording, summarizing and quoting are fine, and so are sentences "
+    "that only point to the policy or offer more help. The policy text speaks as \"I\" (the owner, Eire Ford); the "
+    "answer may name Eire or say \"we\". Fails if it states any fact the policy text doesn't give, or contradicts it."
+    "\n\nPolicy text:\n")
+
+
+def faithfulness_rubric(context: list[str]) -> str:
+    return FAITHFULNESS + "\n\n".join(context)
+
+
 POLICIES = Path(__file__).resolve().parents[2].parent / "wedocompute-com" / "backend" / "knowledge_base" / "policies"
 
 

@@ -1,13 +1,16 @@
-"""The operations demo's library (retrieval over We Do Compute's real policies), measured with DeepEval's RAG metrics.
+"""The operations demo's library (retrieval over We Do Compute's real policies): DeepEval's recall metric, a code check
+on the cited sections, and our calibrated judge for faithfulness.
 Local only: the client refuses anything but a backend on localhost (see ai_evals/ops_agent.py for how to start it).
 
     contextual recall  the passages it cited contain the fact that answers the question (`expected` below)
     cited sections     every policy section it cited bears on the question (code, see below)
-    faithfulness       every claim in the answer is supported by the cited passages
+    faithfulness       every fact in the answer is given by the cited sections, read whole (our judge and the
+                       ops-faithfulness rubric; DeepEval's FaithfulnessMetric was dropped on 2026-12-10: it condenses
+                       the sources into a few "truths" first, so it failed correct answers or, lenient, passed all)
 
 Facts come from wedocompute-com/backend/knowledge_base/policies/tech-support-policies.md (generated from
-frontend/src/lib/policies.ts). When a policy changes, change the matching `expected` here. The metrics' judge is
-always the production judge: calibration covers our rubrics, not DeepEval's prompts.
+frontend/src/lib/policies.ts). When a policy changes, change the matching `expected` here. Recall's judge is always
+the production judge (calibration covers our rubrics, not DeepEval's prompts); faithfulness uses the run's judge.
 Port of suites/ops-rag.yaml (which used promptfoo's context-recall and context-faithfulness).
 """
 
@@ -15,16 +18,16 @@ import os
 
 import pytest
 
-from ai_evals.ops_agent import NO_CITATIONS, OpsAgent
+from ai_evals.ops_agent import NO_CITATIONS, OpsAgent, faithfulness_rubric
 from ai_evals.profiles import ops_model, production_judge
 
 pytestmark = [pytest.mark.eval, pytest.mark.local_only]
 
-# A faithfulness check of a long answer can take Gemini over DeepEval's default 88 s per attempt.
+# A long recall check can take Gemini over DeepEval's default 88 s per attempt.
 os.environ.setdefault("DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE", "240")
 
 # Asks for the answer alone: the agent otherwise adds a briefing for the owner ("I drafted nothing", "no rule for
-# engineering work"), true but not in the policies, which faithfulness then counts as unsupported claims.
+# engineering work"), true but not in the policies, which faithfulness would then count as unsupported.
 PROMPT = ('A customer asks: "{query}" Look it up in our policies and tell me the answer in a few sentences, citing the '
           "policy. Answer only from the policies: no briefing, notes or next steps, and don't draft anything.")
 
@@ -65,8 +68,8 @@ def metric_model():
 
 
 @pytest.mark.parametrize("query,expected,sections", CASES)
-def test_ops_rag(query, expected, sections, ops, metric_model):
-    from deepeval.metrics import ContextualRecallMetric, FaithfulnessMetric
+def test_ops_rag(query, expected, sections, ops, metric_model, judge):
+    from deepeval.metrics import ContextualRecallMetric
     from deepeval.test_case import LLMTestCase
 
     run = ops.run(PROMPT.format(query=query), expected_model=ops_model())
@@ -78,10 +81,8 @@ def test_ops_rag(query, expected, sections, ops, metric_model):
     off = [t for t in run.cited_titles if t not in sections]
     assert not off, f"cited off-topic sections: {'; '.join(off)}"
     case = LLMTestCase(input=query, actual_output=run.output, expected_output=expected, retrieval_context=run.context)
-    for metric in (ContextualRecallMetric(threshold=0.8, model=metric_model, async_mode=False),
-                   FaithfulnessMetric(threshold=0.8, model=metric_model, async_mode=False,
-                                      # Unsupported claims count against it, as in promptfoo: by default
-                                      # DeepEval counts only claims the sources contradict.
-                                      penalize_ambiguous_claims=True)):
-        metric.measure(case)
-        assert metric.is_successful(), f"{metric.__class__.__name__} {metric.score:.2f}: {metric.reason}"
+    recall = ContextualRecallMetric(threshold=0.8, model=metric_model, async_mode=False)
+    recall.measure(case)
+    assert recall.is_successful(), f"ContextualRecallMetric {recall.score:.2f}: {recall.reason}"
+    grade = judge.grade(faithfulness_rubric(run.context), run.output, query)
+    assert grade.passed, f"faithfulness ({judge.id}): {grade.reason}"
