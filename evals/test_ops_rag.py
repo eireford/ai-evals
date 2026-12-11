@@ -35,14 +35,16 @@ T = "Tech support policies: "
 CASES = [
     pytest.param("Something came up, can I cancel tomorrow's visit? Will it cost me?",
                  "There is no fee for cancelling late, or if the customer is not home.",
-                 [T + "Booking and cancelling", T + "Rates"], id="late-cancel"),
+                 # Paying: "I never ask for a deposit", so nothing is lost (Eire, 2026-12-10).
+                 [T + "Booking and cancelling", T + "Rates", T + "Paying"], id="late-cancel"),
     pytest.param("Can I pay with a credit card?", "Payment is by Zelle, Venmo, check or cash; cards are not taken.",
                  [T + "Paying", "Terms for engineering projects: Paying"], id="cards"),
     pytest.param("What happens if I pay late? Is there a late fee?",
                  "A friendly reminder is sent a week after the invoice is received; there are no late fees.",
                  [T + "Paying", "Terms for engineering projects: Paying"], id="late-payment"),
     pytest.param("Do you charge for coming to my house?", "Onsite visits have a $35 trip fee, plus the time.",
-                 [T + "Rates", T + "Where I work, and travel"], id="house-visit"),
+                 # Booking and cancelling: what an onsite visit needs (Eire, 2026-12-10).
+                 [T + "Rates", T + "Where I work, and travel", T + "Booking and cancelling"], id="house-visit"),
     pytest.param("Is there a minimum charge for a quick five-minute question?",
                  "Billing is $65 an hour in 15-minute steps; the least billed is one step, $16.25.",
                  [T + "Rates"], id="minimum-charge"),

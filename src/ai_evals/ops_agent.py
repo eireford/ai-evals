@@ -22,6 +22,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import httpx
 
 LOCAL = "http://localhost:8000"
@@ -48,10 +51,17 @@ class OpsError(RuntimeError):
     """The run gave nothing to grade."""
 
 
-def load_sections(directory: str | Path | None = None) -> dict[str, str]:
+def demo_today() -> str:
+    """Today in the demo's time zone: a new sandbox's date (wedocompute-com backend/ops/records.py)."""
+    return datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
+
+
+def load_sections(directory: str | Path | None = None, as_of: str | None = None) -> dict[str, str]:
     """"Document title: Section heading" -> that section's full text, and "Document title" -> the document's opening
-    text (before its first section: who "I" is, for example). Replaced versions (`replaced:` in the front matter) are
-    skipped: the agent answers from the version in force."""
+    text (before its first section: who "I" is, for example). Only the versions in force on `as_of` (default: the
+    demo's today), by `effective:` and `replaced:` in the front matter: the agent answers from those, so a new version
+    published ahead of its date isn't graded against early."""
+    as_of = as_of or demo_today()
     d = Path(directory or os.environ.get("EVAL_OPS_POLICIES") or POLICIES)
     sections: dict[str, str] = {}
     if not d.exists():
@@ -59,7 +69,8 @@ def load_sections(directory: str | Path | None = None) -> dict[str, str]:
     for f in sorted(d.glob("*.md")):
         text = f.read_text()
         front = re.match(r"---\n(.*?)\n---\n", text, re.S)
-        if front and re.search(r"^replaced:\s*\S", front.group(1), re.M):
+        meta = dict(re.findall(r"^(\w+):\s*(.*?)\s*$", front.group(1), re.M)) if front else {}
+        if meta.get("effective", "") > as_of or as_of >= (meta.get("replaced") or "9999"):
             continue
         text = re.sub(r"<!--.*?-->", "", text[front.end():] if front else text, flags=re.S)
         doc, heading, lines = "", None, []
@@ -92,7 +103,14 @@ class OpsAgent:
         if not re.match(r"^http://(localhost|127\.0\.0\.1)(:\d+)?$", self.base):
             raise OpsError(f"EVAL_OPS_URL must be a local address, not {self.base}")
         self.client = client or httpx.Client(timeout=300)
-        self.sections = load_sections()
+        self._sections: dict[str, dict[str, str]] = {}
+
+    def sections(self, as_of: str | None = None) -> dict[str, str]:
+        """The policy sections in force on `as_of` (the run's sandbox date), loaded once per date."""
+        as_of = as_of or demo_today()
+        if as_of not in self._sections:
+            self._sections[as_of] = load_sections(as_of=as_of)
+        return self._sections[as_of]
 
     def _post(self, path: str, body: dict | None = None) -> httpx.Response:
         try:
@@ -129,8 +147,9 @@ class OpsAgent:
         by_title = {c["title"]: c.get("cited_text", "") for c in citations}
         # Each cited document's opening text once (who "I" is), then each cited section in full.
         docs = list(dict.fromkeys(t.split(": ", 1)[0] for t in titles))
-        intros = [f"{d} (opening):\n{self.sections[d]}" for d in docs if self.sections.get(d)]
-        cited = [f"{t}:\n{self.sections.get(t, by_title[t])}" for t in titles]
+        sections = self.sections(done["sandbox"].get("today"))
+        intros = [f"{d} (opening):\n{sections[d]}" for d in docs if sections.get(d)]
+        cited = [f"{t}:\n{sections.get(t, by_title[t])}" for t in titles]
         context = intros + cited if cited else [NO_CITATIONS]
         return OpsRun(output=output.strip(), model=done.get("model", ""), approvals=len(approvals),
                       cited_titles=titles, context=context)
