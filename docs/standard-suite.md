@@ -27,6 +27,14 @@ The operations demo's library also gets RAG metrics, now in Python with DeepEval
 contextual recall against the true policy fact, a code check that every cited section bears on the question, and
 faithfulness of the answer to the passages it cited.
 
+2026-12-11, after wedocompute.com's policies version 2: the pronoun failures are gone (the judge now gets each cited
+document's opening, which says who "I" is), but 5 of 6 tests fail on Haiku. DeepEval's faithfulness grades claims
+against a short list of "truths" it first condenses from the context (9 for two sections, losing details such as "I
+tell you the estimate before we book"), and with `penalize_ambiguous_claims` a paraphrase counts as unsupported.
+Options: grade faithfulness with our calibrated judge against the full sections, or keep DeepEval's metric without
+the penalty (which passed every run, including answers with real unsupported claims). Haiku's answers were also
+garbled (quoted policy text repeated mid-sentence), worth a look on Opus before deciding.
+
 ## Run it
 
 ```bash
