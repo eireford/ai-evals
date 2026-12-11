@@ -8,6 +8,8 @@ sets the exit status from those decisions, so a quality test that passed 2 of 3 
 How a run ends: the test returns (pass), raises AssertionError (fail: the answer was wrong), or raises anything else
 (error: the site or the judge gave nothing to grade; never counted as a pass or a fail of the answer).
 
+Mark a test `@pytest.mark.local_only` if it books, sends or spends: it is skipped unless EVAL_TARGET=local.
+
 Fixtures: `judge` (the profile's judge, calibrated first in the cheap profile), `rubric(answer, text, question=None)`
 (grades with the judge and asserts), `site(name)` (a paced SiteChat), `calibration_cases` (override it in a project
 with its own rubrics). Results: <EVAL_RESULTS_DIR or results>/pytest-<time>.json.
@@ -41,6 +43,7 @@ def pytest_addoption(parser):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "eval(critical=True, min_pass_rate=2/3): an eval, repeated and decided as one")
+    config.addinivalue_line("markers", "local_only: has side effects or costs; runs only with EVAL_TARGET=local")
     config._ai_evals = {"groups": {}, "other_failures": 0}
 
 
@@ -68,6 +71,17 @@ def pytest_generate_tests(metafunc):
     if metafunc.definition.get_closest_marker("eval") and "_eval_run" in metafunc.fixturenames:
         n = _repeat(metafunc.config)
         metafunc.parametrize("_eval_run", range(n), ids=[f"run{i + 1}" for i in range(n)])
+
+
+def pytest_collection_modifyitems(config, items):
+    """Tests that book, send or spend run only against a local server: skipped for any other EVAL_TARGET."""
+    target = os.environ.get("EVAL_TARGET", "staging")
+    if target == "local":
+        return
+    skip = pytest.mark.skip(reason=f"local_only: has side effects, so it runs only with EVAL_TARGET=local (not {target})")
+    for item in items:
+        if item.get_closest_marker("local_only"):
+            item.add_marker(skip)
 
 
 def _group(item) -> str:

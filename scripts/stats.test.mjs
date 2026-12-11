@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { summarize, wilson } from './stats.mjs';
-import { price } from '../fixtures/lesspane-pricing.mjs';
 
 const run = (description, success, metadata = {}) => ({ testCase: { description, metadata }, success });
 
@@ -35,12 +34,4 @@ test('tests are critical unless marked otherwise', () => {
 	const s = summarize([run('x', true), run('x', false)]);
 	assert.equal(s.tests[0].critical, true);
 	assert.equal(s.tests[0].verdict, 'fail');
-});
-
-test('the pricing oracle matches the prices verified on lesspane.com (v0.5.1+)', () => {
-	assert.equal(price({ windows: 12, stories: 1 }), 120); // Cottage: the minimum
-	assert.equal(price({ windows: 24, stories: 2 }), 210); // Family home
-	assert.equal(price({ windows: 60, stories: 3 }), 630); // Large home
-	assert.equal(price({ windows: 24, stories: 2, service: 'interior_exterior' }), 355);
-	assert.equal(price({ windows: 18, stories: 2, service: 'interior_exterior' }), 270);
 });

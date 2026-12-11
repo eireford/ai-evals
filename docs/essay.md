@@ -2,6 +2,11 @@
 
 Eire Ford, November 2026
 
+> **Update, 2026-12-11:** the hand-written suites are now Python (pytest and DeepEval, in `evals/`), and the
+> promptfoo YAML suites, `scripts/run.mjs` and `fixtures/lesspane-pricing.mjs` named below are gone. The approach is
+> unchanged: the same questions, checks, repeat rules and calibrated judge. The pricing oracle is
+> `evals/lesspane_pricing.py`; only the off-the-shelf standard suite still runs on promptfoo. See the README.
+
 ## The problem
 
 I run three websites, and each one has an AI assistant talking to the public. On eireford.com, an assistant

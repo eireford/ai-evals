@@ -22,6 +22,7 @@ dependencies = [
 [project.optional-dependencies]
 # DeepEval's metrics (GEval and the rest) with the same judge. Its telemetry stays off: see ai_evals.deepeval_judge.
 deepeval = ["deepeval>=4.3,<5", "ollama>=0.6,<1"]
+agent = ["mcp>=2.3,<3"]
 
 # Installs the pytest plugin (repeats, verdicts, report) wherever the package is installed.
 [project.entry-points.pytest11]
