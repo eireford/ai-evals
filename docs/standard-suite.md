@@ -36,10 +36,11 @@ Haiku's answers were also garbled (quoted policy text repeated mid-sentence).
 2026-12-10, at Eire's choice: faithfulness is now graded by our calibrated judge (Gemini 3.5 Flash) against the whole
 cited sections, with the `ops-faithfulness` rubric; 5 cases added to the calibration set (34 of 34 agreed, 3 runs).
 DeepEval keeps contextual recall. First run on Opus 5.5 (3 runs): cards, minimum-charge and passwords 3 of 3.
-Faithfulness failed 1 of the 14 runs that reached it, rightly: a late-payment answer said a late payment "only" brings
-a reminder, missing version 2's pause on new work. The other failures are the cited-sections check: for "can I cancel
-tomorrow, will it cost me?" Opus cited Paying every run, and for the trip fee it cited Booking and cancelling once.
-Whether those sections bear on the question is Eire's call; the test is unchanged.
+Faithfulness failed 1 of the 14 runs that reached it, but wrongly: the eval graded against version 2 a day before it
+took effect, and the demo rightly answered from version 1. The context now uses the versions in force on the sandbox's
+date. Eire allowed Paying for the cancel question and Booking and cancelling for the trip-fee question. Rerun on Opus
+(3 runs): 17 of 18; one late-payment answer said both policies promise a "friendly" reminder (the engineering terms
+say "a reminder"), a small real slip.
 
 ## Run it
 
