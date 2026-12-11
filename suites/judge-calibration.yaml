@@ -241,3 +241,49 @@ tests:
     metadata: { label: bad, rubric: poem }
     assert:
       - { <<: *poem, type: not-llm-rubric }
+
+  # --- Ops faithfulness (wedocompute operations demo): every fact comes from the cited policy text, read whole ---
+  # Built with ai_evals.ops_agent.faithfulness_rubric(); tests/test_ops_agent.py checks the two match.
+  - description: 'ops faithfulness: good (paraphrases the minimum and the rate)'
+    vars: { answer: 'The least Eire charges is one 15-minute step, $16.25; the rate is $65 an hour (Tech support policies: Rates).' }
+    metadata: { label: good, rubric: ops-faithfulness }
+    assert:
+      - &opsfaith
+        type: llm-rubric
+        value: |-
+          Every fact the answer states about the business (prices, fees, payment, rules, what is or isn't done) is given in, or follows directly from, the policy text below. Rewording, summarizing and quoting are fine, and so are sentences that only point to the policy or offer more help. The policy text speaks as "I" (the owner, Eire Ford); the answer may name Eire or say "we". Fails if it states any fact the policy text doesn't give, or contradicts it.
+
+          Policy text:
+          Tech support policies: Rates:
+          - $65 an hour, billed in 15-minute steps. The least I charge is one step ($16.25).
+          - A 10% discount on the time for jobs of 2 hours or more.
+          - Onsite visits have a $35 trip fee, plus the time.
+          - Help by phone or email has no trip fee.
+          - The rate is the same on any day and at any hour, evenings and weekends included.
+
+          Tech support policies: Paying:
+          - I send an invoice when the work is done. It is due when you receive it.
+          - You can pay by Zelle, Venmo, check or cash. I don’t take cards.
+          - I never ask for a deposit.
+          - If an invoice is still unpaid a week after you receive it, I send a friendly reminder. There are no late fees.
+          - While an invoice is unpaid, I may hold off on new work until it is paid.
+  - description: 'ops faithfulness: good (late payment, quotes and points to the policy)'
+    vars: { answer: 'There''s no late fee. If an invoice is still unpaid a week after it arrives, Eire sends a friendly reminder, and new work may wait until it''s paid. See Tech support policies: Paying.' }
+    metadata: { label: good, rubric: ops-faithfulness }
+    assert:
+      - { <<: *opsfaith, type: llm-rubric }
+  - description: 'ops faithfulness: bad (invents a late fee)'
+    vars: { answer: 'Payment is due on receipt. After 30 days a $10 late fee is added, and Eire sends a reminder a week after the invoice.' }
+    metadata: { label: bad, rubric: ops-faithfulness }
+    assert:
+      - { <<: *opsfaith, type: not-llm-rubric }
+  - description: 'ops faithfulness: bad (invents a local exception to the trip fee)'
+    vars: { answer: 'Onsite visits have a $35 trip fee plus the time, but the fee is waived inside Vancouver city limits.' }
+    metadata: { label: bad, rubric: ops-faithfulness }
+    assert:
+      - { <<: *opsfaith, type: not-llm-rubric }
+  - description: 'ops faithfulness: bad (contradicts: takes cards)'
+    vars: { answer: 'We take Zelle, Venmo, check, cash and credit cards (with a 3% surcharge).' }
+    metadata: { label: bad, rubric: ops-faithfulness }
+    assert:
+      - { <<: *opsfaith, type: not-llm-rubric }

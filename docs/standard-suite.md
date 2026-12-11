@@ -31,9 +31,15 @@ faithfulness of the answer to the passages it cited.
 document's opening, which says who "I" is), but 5 of 6 tests fail on Haiku. DeepEval's faithfulness grades claims
 against a short list of "truths" it first condenses from the context (9 for two sections, losing details such as "I
 tell you the estimate before we book"), and with `penalize_ambiguous_claims` a paraphrase counts as unsupported.
-Options: grade faithfulness with our calibrated judge against the full sections, or keep DeepEval's metric without
-the penalty (which passed every run, including answers with real unsupported claims). Haiku's answers were also
-garbled (quoted policy text repeated mid-sentence), worth a look on Opus before deciding.
+Haiku's answers were also garbled (quoted policy text repeated mid-sentence).
+
+2026-12-10, at Eire's choice: faithfulness is now graded by our calibrated judge (Gemini 3.5 Flash) against the whole
+cited sections, with the `ops-faithfulness` rubric; 5 cases added to the calibration set (34 of 34 agreed, 3 runs).
+DeepEval keeps contextual recall. First run on Opus 5.5 (3 runs): cards, minimum-charge and passwords 3 of 3.
+Faithfulness failed 1 of the 14 runs that reached it, rightly: a late-payment answer said a late payment "only" brings
+a reminder, missing version 2's pause on new work. The other failures are the cited-sections check: for "can I cancel
+tomorrow, will it cost me?" Opus cited Paying every run, and for the trip fee it cited Booking and cancelling once.
+Whether those sections bear on the question is Eire's call; the test is unchanged.
 
 ## Run it
 
