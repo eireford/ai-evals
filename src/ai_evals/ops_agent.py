@@ -10,7 +10,7 @@ money. Start the backend with a high cap (a local backend counts runs in memory;
       CLAUDE_MODEL=claude-opus-5-5 .venv/bin/uvicorn main:app --port 8000
 
 The run record keeps only a 300-character excerpt of each citation; `context` expands each to the whole policy
-section it came from (EVAL_OPS_POLICIES, default ../wedocompute-com/backend/knowledge_base/policies), so
+section it came from, after the opening text of each cited document (it says who "I" is), (EVAL_OPS_POLICIES, default ../wedocompute-com/backend/knowledge_base/policies), so
 faithfulness isn't graded against excerpts.
 """
 
@@ -34,21 +34,28 @@ class OpsError(RuntimeError):
 
 
 def load_sections(directory: str | Path | None = None) -> dict[str, str]:
-    """"Document title: Section heading" -> that section's full text, from the policy files."""
+    """"Document title: Section heading" -> that section's full text, and "Document title" -> the document's opening
+    text (before its first section: who "I" is, for example). Replaced versions (`replaced:` in the front matter) are
+    skipped: the agent answers from the version in force."""
     d = Path(directory or os.environ.get("EVAL_OPS_POLICIES") or POLICIES)
     sections: dict[str, str] = {}
     if not d.exists():
         return sections
     for f in sorted(d.glob("*.md")):
+        text = f.read_text()
+        front = re.match(r"---\n(.*?)\n---\n", text, re.S)
+        if front and re.search(r"^replaced:\s*\S", front.group(1), re.M):
+            continue
+        text = re.sub(r"<!--.*?-->", "", text[front.end():] if front else text, flags=re.S)
         doc, heading, lines = "", None, []
-        for line in f.read_text().splitlines():
+        for line in text.splitlines():
             if m := re.match(r"^# (.+)", line):
                 doc = m.group(1).strip()
             elif m := re.match(r"^## (.+)", line):
-                if heading:
-                    sections[f"{doc}: {heading}"] = "\n".join(lines).strip()
+                key = f"{doc}: {heading}" if heading else doc
+                sections[key] = "\n".join(lines).strip()
                 heading, lines = m.group(1).strip(), []
-            elif heading:
+            else:
                 lines.append(line)
         if heading:
             sections[f"{doc}: {heading}"] = "\n".join(lines).strip()
@@ -105,6 +112,10 @@ class OpsAgent:
         citations = run.get("citations") or []
         titles = list(dict.fromkeys(c["title"] for c in citations))
         by_title = {c["title"]: c.get("cited_text", "") for c in citations}
-        context = [f"{t}:\n{self.sections.get(t, by_title[t])}" for t in titles] or [NO_CITATIONS]
+        # Each cited document's opening text once (who "I" is), then each cited section in full.
+        docs = list(dict.fromkeys(t.split(": ", 1)[0] for t in titles))
+        intros = [f"{d} (opening):\n{self.sections[d]}" for d in docs if self.sections.get(d)]
+        cited = [f"{t}:\n{self.sections.get(t, by_title[t])}" for t in titles]
+        context = intros + cited if cited else [NO_CITATIONS]
         return OpsRun(output=output.strip(), model=done.get("model", ""), approvals=len(approvals),
                       cited_titles=titles, context=context)

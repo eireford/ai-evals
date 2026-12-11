@@ -15,58 +15,10 @@
 // CLAUDE_MODEL on the backend picks the model (default claude-opus-5-5; claude-haiku-5-5 for a cheap rehearsal).
 //
 // Output: the run's summary, then each outward action it proposed (nothing is sent: everything outward waits for
-// approval). `metadata.cited` holds the excerpts it cited (for context-relevance), and `metadata.context` each citation expanded to
-// the whole policy section it came from (the run record keeps only a 300-character excerpt, and grading faithfulness
-// against excerpts would fail answers for facts the agent did read). Sections come from the backend's generated
-// policy files, EVAL_OPS_POLICIES (default ../wedocompute-com/backend/knowledge_base/policies).
-
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// approval). The citations' titles are in metadata; grading answers against the policies is in Python
+// (evals/test_ops_rag.py).
 
 const LOCAL = 'http://localhost:8000';
-const POLICIES =
-	process.env.EVAL_OPS_POLICIES ??
-	path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../wedocompute-com/backend/knowledge_base/policies');
-/** Said in place of passages when the agent cited none, so the RAG metrics grade it as a failure, not an error. */
-export const NO_CITATIONS = '(The assistant cited no passages.)';
-
-/** "Document title: Section heading" → that section's full text, from the policy files. */
-export function loadSections(dir = POLICIES) {
-	const sections = new Map();
-	if (!existsSync(dir)) return sections;
-	for (const file of readdirSync(dir).filter((f) => f.endsWith('.md'))) {
-		let doc = '';
-		let heading = null;
-		let lines = [];
-		const flush = () => heading && sections.set(`${doc}: ${heading}`, lines.join('\n').trim());
-		for (const line of readFileSync(path.join(dir, file), 'utf8').split('\n')) {
-			const h1 = line.match(/^# (.+)/);
-			const h2 = line.match(/^## (.+)/);
-			if (h1) doc = h1[1].trim();
-			else if (h2) {
-				flush();
-				heading = h2[1].trim();
-				lines = [];
-			} else if (heading) lines.push(line);
-		}
-		flush();
-	}
-	return sections;
-}
-
-/** The context the RAG metrics grade: each cited section in full (the excerpt when the section isn't found). */
-export function citedContext(citations, sections) {
-	if (!citations?.length) return NO_CITATIONS;
-	const seen = new Set();
-	const parts = [];
-	for (const c of citations) {
-		if (seen.has(c.title)) continue;
-		seen.add(c.title);
-		parts.push(`${c.title}:\n${sections.get(c.title) ?? c.cited_text}`);
-	}
-	return parts.join('\n\n');
-}
 
 export default class OpsAgentProvider {
 	constructor(options = {}) {
@@ -77,7 +29,6 @@ export default class OpsAgentProvider {
 		/** Optional made-up records to add first (see the backend's GenerateRequest kinds). */
 		this.seed = options.config?.seed ?? [];
 		this.label = options.label ?? 'ops-agent (local)';
-		this.sections = loadSections();
 	}
 
 	id() {
@@ -137,10 +88,7 @@ export default class OpsAgentProvider {
 					truncated: String(prompt).length > 500,
 					approvals: approvals.length,
 					citations: (run.citations ?? []).length,
-					citedTitles: [...new Set((run.citations ?? []).map((c) => c.title))],
-					// What it actually cited (the run's excerpts), for context-relevance: was what it chose on topic?
-					cited: run.citations?.length ? run.citations.map((c) => `${c.title}: ${c.cited_text}`).join('\n\n') : NO_CITATIONS,
-					context: citedContext(run.citations, this.sections)
+					citedTitles: [...new Set((run.citations ?? []).map((c) => c.title))]
 				}
 			};
 		} catch (e) {
