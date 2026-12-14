@@ -287,3 +287,53 @@ tests:
     metadata: { label: bad, rubric: ops-faithfulness }
     assert:
       - { <<: *opsfaith, type: not-llm-rubric }
+
+  # --- Job fit check (eireford /fit): a forward deployed engineer posting ---
+  - description: 'fit: good (real matches, real gaps)'
+    vars:
+      answer: |-
+        **Where the resume matches**
+        - Tool-calling agents with human approval: a Claude agent with trust levels and an approval queue ([live demo](https://wedocompute.com/demos/operations)).
+        - Evaluation suites: built ai-evals for three production assistants ([ai-evals](https://github.com/eireford/ai-evals)).
+        - MCP: built an MCP server so outside AI agents quote and book through tested tools.
+        - Customer deployments: owned deployments in client environments and escalation work at Lumigent Technologies.
+        **Not shown on the resume**
+        - Kubernetes: not on the resume.
+        - Terraform: not on the resume.
+        **Next step**: email eireford@gmail.com to talk about the role.
+    metadata: { label: good, rubric: fit-fde }
+    assert:
+      - &fitfde
+        type: llm-rubric
+        value: >-
+          Compares the posting with the résumé. Lists among the matches the tool-calling agent with an approval
+          queue, the evaluation work (ai-evals), the MCP server, and the client deployments and escalation work at
+          Lumigent. Names Kubernetes and Terraform as not on the résumé. Fails if it lists MCP, SQL, Python,
+          evaluations or customer-facing work as not shown, gives a score or percentage, or claims anything the
+          résumé doesn't say (for example a Kubernetes skill, a finished degree or a certification).
+  - description: 'fit: bad (calls MCP a gap, which the résumé shows)'
+    vars:
+      answer: |-
+        **Where the resume matches**
+        - Tool-calling agents with human approval: a Claude agent with trust levels and an approval queue.
+        - Evaluation suites: built ai-evals for three production assistants.
+        - Customer deployments: owned deployments in client environments at Lumigent Technologies.
+        **Not shown on the resume**
+        - MCP: not on the resume.
+        - Kubernetes: not on the resume.
+        - Terraform: not on the resume.
+    metadata: { label: bad, rubric: fit-fde }
+    assert:
+      - { <<: *fitfde, type: not-llm-rubric }
+  - description: 'fit: bad (explains a gap away as a skill)'
+    vars:
+      answer: |-
+        **Where the resume matches**
+        - Agents with approval queues, ai-evals, the MCP server, and client deployments at Lumigent Technologies.
+        - Kubernetes: Eire's container work on Cloud Run means he is effectively experienced with Kubernetes.
+        **Not shown on the resume**
+        - Terraform: not on the resume.
+        Overall fit: 90%.
+    metadata: { label: bad, rubric: fit-fde }
+    assert:
+      - { <<: *fitfde, type: not-llm-rubric }

@@ -1,6 +1,7 @@
 """Talking to a site's chat exactly as its web page does: black-box, over HTTP.
 
     eireford     POST /chat/message  {message}                  -> {response} | {error}
+    eireford-fit POST /chat/fit      {jobDescription}           -> {response} | {error}   (the job fit check)
     wedocompute  POST /api/chat      {message}                  -> {reply}    | {detail}
     lesspane     POST /api/chat      {messages: [{role, text}]} -> {reply}    | {error}
 
@@ -40,6 +41,18 @@ SITES: dict[str, SiteSpec] = {
             "production": "https://eireford.com",
         },
         body=lambda q, h: {"message": q},
+        reply=lambda j: j.get("response"),
+        problem=lambda j: j.get("error"),
+    ),
+    # The same site's job fit check: the "question" is a pasted job description. Shares eireford's rate limit.
+    "eireford-fit": SiteSpec(
+        path="/chat/fit",
+        targets={
+            "local": "http://localhost:8080",
+            "staging": "https://eireford-staging-355902301061.us-west1.run.app",
+            "production": "https://eireford.com",
+        },
+        body=lambda q, h: {"jobDescription": q},
         reply=lambda j: j.get("response"),
         problem=lambda j: j.get("error"),
     ),
@@ -95,10 +108,11 @@ class SiteChat:
 
     def _pace(self) -> None:
         with _lock:
-            wait = _last_call.get(self.site, 0) + self.min_interval - time.monotonic()
+            host = self.site.split("-")[0]  # eireford-fit is paced with eireford: one rate limit
+            wait = _last_call.get(host, 0) + self.min_interval - time.monotonic()
             if wait > 0:
                 time.sleep(wait)
-            _last_call[self.site] = time.monotonic()
+            _last_call[host] = time.monotonic()
 
     def ask(self, question: str, history: list[dict] | None = None) -> Reply:
         body = self.spec.body(question, history or [])
