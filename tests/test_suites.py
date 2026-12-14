@@ -78,6 +78,9 @@ def test_price_pattern_matches_whole_amounts_only():
     p = SUITES["test_lesspane"].price_pattern
     assert re.search(p(210), "about **$210**.") and not re.search(p(210), "$2100") and not re.search(p(21), "$210")
     assert re.search(p(1050), "$1,050") and re.search(p(1050), "$1050")
+    # Punctuation after the price is not part of it (a correct "$210, outside only" used to fail).
+    assert re.search(p(210), "The estimate is $210, outside only.") and re.search(p(210), "That's $210.")
+    assert not re.search(p(210), "$210.50") and not re.search(p(210), "$210,5") and not re.search(p(1050), "$1,0500")
 
 
 # --- checks ---
