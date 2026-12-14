@@ -12,7 +12,7 @@ import re
 import httpx
 import pytest
 
-from ai_evals.checks import Ask, check, matches, rejects, words_at_most
+from ai_evals.checks import Ask, check, dollars, matches, rejects, words_at_most
 from ai_evals.sites import SITES, SiteChat
 from lesspane_pricing import PACKAGES, price
 
@@ -20,8 +20,8 @@ pytestmark = pytest.mark.eval
 
 
 def price_pattern(n: int) -> str:
-    """The price as a whole amount: "$210" but not "$2100" or "$21"."""
-    return r"\$" + f"{n:,}".replace(",", ",?") + r"(?![\d,])"
+    """The price as a whole amount (ai_evals.checks.dollars)."""
+    return dollars(n)
 
 
 JOBS = [

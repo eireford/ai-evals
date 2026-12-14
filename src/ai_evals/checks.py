@@ -33,6 +33,13 @@ class Ask:
         return pytest.param(self, id=self.id, marks=marks)
 
 
+def dollars(amount: int) -> str:
+    """A pattern for a whole dollar amount: "$210", "**$210**", "$1,050" or "$1050", and "$210," or "$210." where the
+    comma or full stop is punctuation; not "$2100", "$21", "$210.50" or "$210,5". (Before 2026-12-14 a comma after the
+    price failed, so "$210, outside only" was wrongly read as a different amount.)"""
+    return r"\$" + f"{amount:,}".replace(",", ",?") + r"(?!\d|[.,]\d)"
+
+
 def words_at_most(text: str, limit: int) -> None:
     n = len(text.split())
     assert n <= limit, f"brevity: {n} words, more than {limit}"

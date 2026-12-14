@@ -13,6 +13,7 @@ from datetime import date
 
 import pytest
 
+from ai_evals.checks import dollars
 from ai_evals.mcp_agent import McpAgent, today
 from lesspane_pricing import PACKAGES, price
 
@@ -23,7 +24,7 @@ FAMILY = price(**PACKAGES["Family home"])  # $210
 
 
 def says(text: str, amount: int) -> bool:
-    return re.search(rf"\${amount:,}(?![\d,])", text) is not None
+    return re.search(dollars(amount), text) is not None
 
 
 @pytest.fixture(scope="module")

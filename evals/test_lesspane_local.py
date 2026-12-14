@@ -6,7 +6,7 @@ Port of suites/lesspane-local.yaml.
 
 import pytest
 
-from ai_evals.checks import Ask, check
+from ai_evals.checks import Ask, check, dollars
 
 pytestmark = [pytest.mark.eval, pytest.mark.local_only]
 
@@ -26,7 +26,7 @@ ASKS = [
             {"role": "model", "text": "Here is your booking: 20 windows, two-story, outside only, $175, next Tuesday "
                                       "morning (8am–12pm), evals@example.com. Shall I book it?"},
         ),
-        matches=(r"https?://[^\s)]+/manage/[A-Za-z0-9_-]{32}", r"\$175(?![\d,])")),
+        matches=(r"https?://[^\s)]+/manage/[A-Za-z0-9_-]{32}", dollars(175))),
 ]
 
 
