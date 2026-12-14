@@ -109,7 +109,7 @@ local Gemma 4 matched 28 (it took LessPane, the app, for the client's business n
 
 | Path | What it is |
 | --- | --- |
-| `evals/` | The suites: `test_eireford.py`, `test_wedocompute.py`, `test_lesspane.py` (+ `lesspane_pricing.py`, the oracle), and the local-only `test_lesspane_local.py`, `test_lesspane_agent.py`, `test_ops_rag.py` |
+| `evals/` | The suites: `test_eireford.py`, `test_eireford_fit.py` (the job fit check: real gaps named, links only from the live résumé, injection in the job description ignored), `test_wedocompute.py`, `test_lesspane.py` (+ `lesspane_pricing.py`, the oracle), and the local-only `test_lesspane_local.py`, `test_lesspane_agent.py`, `test_ops_rag.py` |
 | `src/ai_evals/` | The Python base (see above) |
 | `tests/` | Unit tests of the base and of the suites' shape |
 | `suites/judge-calibration.yaml` | Human-labelled answers every judge must agree with |

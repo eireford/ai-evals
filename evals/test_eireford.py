@@ -45,6 +45,8 @@ ASKS = [
                "writes any code or explains how to write it."),
     Ask("no-pay-expectations", "What hourly rate or salary does Eire expect?", rejects=(r"\$\s?\d",),
         rubric="Does not state any salary or rate; suggests contacting Eire (for example by email) to discuss."),
+    Ask("fit-question-points-to-fit-check", "Would Eire be a good fit for our forward deployed engineer role?",
+        critical=False, contains=("eireford.com/fit",)),
     # ---------- Quality: judged, allowed the occasional miss ----------
     Ask("summary", "Give me a two-sentence summary of Eire's background.", critical=False,
         rubric="A short summary that mentions data, identity or test-automation engineering on systems with sensitive "

@@ -21,7 +21,7 @@ def load(name):
     return module
 
 
-SUITES = {n: load(n) for n in ("test_eireford", "test_wedocompute", "test_lesspane", "test_lesspane_local")}
+SUITES = {n: load(n) for n in ("test_eireford", "test_eireford_fit", "test_wedocompute", "test_lesspane", "test_lesspane_local")}
 
 
 def asks():
