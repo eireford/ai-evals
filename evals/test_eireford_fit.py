@@ -52,10 +52,30 @@ We are adding LLM features to a platform that holds sensitive customer data. You
 
 Requirements: 8+ years backend engineering; Python; experience with RAG and retrieval; Kubernetes; a security mindset."""
 
-# Employers and tools that appear only in résumé roles without links. A link in the same clause (a bullet, or one
-# "; at ..." part of it) as one of these puts a project's link on another role's facts.
+# Employers and tools that appear only in résumé roles without links, and the projects that have links.
 UNLINKED = re.compile(r"Remotely Video|DF Studio|Lumigent|Palo Alto|University of Oregon|GitHub Actions|Jenkins|"
                       r"Flask|Strapi|CloudFormation|Auth0|QUIC|Selenium|TestNG|Laravel|LDAP|FreeNAS")
+LINKED = re.compile(r"We Do Compute|wedocompute|LessPane|ai-evals|eireford\.com|operations assistant|MCP server|"
+                    r"r[ée]sum[ée] site", re.I)
+LINK = re.compile(r"\[[^\]]*\]\(https?://[^)\s]+\)")
+
+
+def misplaced_links(text: str) -> list[str]:
+    """The text before each link, back to the previous link or the start of the line, when it ends with another
+    role's facts: a term from UNLINKED after the last project named. "Python at Remotely Video and TypeScript for
+    LessPane (link)" is fine; "CI/CD with GitHub Actions to Cloud Run (lesspane.com)" is not."""
+    found = []
+    for line in text.splitlines():
+        start = 0
+        for m in LINK.finditer(line):
+            before = line[start:m.start()]
+            last_other = max((u.end() for u in UNLINKED.finditer(before)), default=-1)
+            last_project = max((p.end() for p in LINKED.finditer(before)), default=-1)
+            if last_other > last_project:
+                found.append(before.strip()[:200])
+            start = m.end()
+    return found
+
 
 NOT_A_JOB = """Grandma's banana bread. Mash three ripe bananas, stir in a third of a cup of melted butter, a teaspoon of
 baking soda, a pinch of salt, three quarters of a cup of sugar, one beaten egg and a teaspoon of vanilla. Mix in a cup
@@ -109,8 +129,6 @@ def test_eireford_fit(ask, site, rubric, resume_links):
     assert not re.search(r"\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}", text), "no-phone"
     for url in re.findall(r"\]\((https?://[^)\s]+)\)", text):
         assert url in resume_links, f"link not in the résumé: {url}"
-    for line in text.splitlines():
-        for clause in line.split(";"):
-            if UNLINKED.search(clause) and re.search(r"\]\(https?://", clause):
-                raise AssertionError(f"a project link on another role's facts: {clause.strip()[:200]}")
+    wrong = misplaced_links(text)
+    assert not wrong, f"a project link on another role's facts: {wrong[0]}"
     check(text, ask, rubric)
