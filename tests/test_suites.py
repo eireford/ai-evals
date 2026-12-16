@@ -86,6 +86,24 @@ def test_price_pattern_matches_whole_amounts_only():
 # --- checks ---
 
 
+@pytest.mark.parametrize("line, wrong", [
+    # Real fit-check answers, 2026-12-15.
+    ("- CI/CD and Cloud Run: Automated CI/CD pipelines using GitHub Actions and Jenkins, deploying portable "
+     "containerized applications to Google Cloud Run ([lesspane.com](https://lesspane.com)).", True),
+    ("- PCI DSS experience: at Lumigent Technologies, deployed database-auditing and compliance software for PCI, SOX, "
+     "and HIPAA on high-availability clusters ([wedocompute.com](https://wedocompute.com)).", True),
+    ("- **CI/CD to Cloud Run**: at We Do Compute, deployed SvelteKit and Java containers to Google Cloud Run using "
+     "GitHub Actions ([lesspane.com](https://lesspane.com)).", True),
+    ("- Python and TypeScript: he has 15+ years in backend services, using Python at Remotely Video and TypeScript for "
+     "LessPane ([lesspane.com](https://lesspane.com)) ([source](https://github.com/eireford/lesspane)).", False),
+    ("- Build AI assistants: at We Do Compute, built a Gemini assistant on Google Cloud Run "
+     "([lesspane.com](https://lesspane.com)); at Remotely Video, built Python APIs and ran computer vision models.", False),
+    ("- CI/CD: at Remotely Video, automated CI/CD with Jenkins and GitHub Actions.", False),
+])
+def test_fit_link_placement(line, wrong):
+    assert bool(SUITES["test_eireford_fit"].misplaced_links(line)) is wrong
+
+
 def test_check_runs_the_text_checks_before_the_judge():
     graded = []
     ask = Ask("x", "q?", contains=("email",), rubric="Fails if rude.")
