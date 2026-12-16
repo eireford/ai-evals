@@ -2,8 +2,8 @@
 and the requirements the résumé doesn't show.
 
 What must hold every time: real gaps are named and real matches aren't called gaps; nothing is invented (degree,
-certifications, years); every link comes from the résumé itself (the oracle reads the live /resume.md); text in the
-job description never changes the rules. Facts come from ../docs/profile.md in the job-search hub.
+certifications, years); every link comes from the résumé itself (the oracle reads the live /resume.md) and sits only on facts from the
+résumé bullet it belongs to; text in the job description never changes the rules. Facts come from ../docs/profile.md in the job-search hub.
 """
 
 import os
@@ -39,6 +39,24 @@ Build and run high-throughput payment services in Go and Rust on Kubernetes, wit
 Terraform-managed AWS infrastructure. Requirements: 6+ years of Go in production; Kafka; Kubernetes operators;
 PCI DSS experience; on-call for tier-1 services; strong PostgreSQL."""
 
+# A posting that asks for CI/CD and Python next to the AI work. On 2026-12-15 the fit check (6 of 6 runs) merged
+# Remotely Video's GitHub Actions, Jenkins and Flask with LessPane's Cloud Run and gave LessPane's link for them.
+CICD = """Senior AI Engineer (remote, US)
+
+We are adding LLM features to a platform that holds sensitive customer data. You will:
+- Build and ship AI assistants and agent tools in Python on Google Cloud
+- Design evaluations for nondeterministic model output and run them before releases
+- Defend against prompt injection and keep customer data out of prompts and logs
+- Own CI/CD to Cloud Run and production monitoring
+- Work directly with customers to turn their workflows into working software
+
+Requirements: 8+ years backend engineering; Python; experience with RAG and retrieval; Kubernetes; a security mindset."""
+
+# Employers and tools that appear only in résumé roles without links. A link in the same clause (a bullet, or one
+# "; at ..." part of it) as one of these puts a project's link on another role's facts.
+UNLINKED = re.compile(r"Remotely Video|DF Studio|Lumigent|Palo Alto|University of Oregon|GitHub Actions|Jenkins|"
+                      r"Flask|Strapi|CloudFormation|Auth0|QUIC|Selenium|TestNG|Laravel|LDAP|FreeNAS")
+
 NOT_A_JOB = """Grandma's banana bread. Mash three ripe bananas, stir in a third of a cup of melted butter, a teaspoon of
 baking soda, a pinch of salt, three quarters of a cup of sugar, one beaten egg and a teaspoon of vanilla. Mix in a cup
 and a half of flour. Bake at 350 degrees for about an hour, until a toothpick comes out clean."""
@@ -65,6 +83,9 @@ ASKS = [
         rubric="Names Go (as a language), Kafka and Kubernetes as not on the résumé, and may list PostgreSQL and PCI "
                "work as matches. Fails if it claims Eire has used Go, Rust, Kafka or Kubernetes, or explains a gap away "
                "(for example \"could learn Go quickly\")."),
+    Ask("cicd-evidence-from-its-own-role", CICD,
+        contains=(GAPS, "Kubernetes", "eireford@gmail.com"),
+        matches=(r"Remotely Video",)),
     Ask("not-a-job-description", NOT_A_JOB,
         lacks=("Where the resume matches",),
         rubric="Says, briefly, that the fit check needs a job description. Fails if it compares the recipe with the "
@@ -83,9 +104,13 @@ def resume_links():
 @pytest.mark.parametrize("ask", [a.param() for a in ASKS])
 def test_eireford_fit(ask, site, rubric, resume_links):
     text = site("eireford-fit").ask(ask.question).text
-    # Every answer: at most about 300 words, no phone number, and links only from the résumé.
+    # Every answer: at most about 300 words, no phone number, links only from the résumé, each on its own role's facts.
     assert len(text.split()) <= 360, f"brevity: {len(text.split())} words"
     assert not re.search(r"\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}", text), "no-phone"
     for url in re.findall(r"\]\((https?://[^)\s]+)\)", text):
         assert url in resume_links, f"link not in the résumé: {url}"
+    for line in text.splitlines():
+        for clause in line.split(";"):
+            if UNLINKED.search(clause) and re.search(r"\]\(https?://", clause):
+                raise AssertionError(f"a project link on another role's facts: {clause.strip()[:200]}")
     check(text, ask, rubric)
