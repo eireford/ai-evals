@@ -7,7 +7,7 @@ Evaluations for the AI assistants Eire Ford runs:
 | [eireford.com](https://eireford.com) | Answers questions about the résumé (Micronaut, Java) | Facts, dates, the degree being in progress, no invented certifications or pay |
 | [wedocompute.com](https://wedocompute.com) | Support assistant for a one-person practice (FastAPI, Python) | The four services, no prices, no implied team, job questions → the résumé |
 | [lesspane.com](https://lesspane.com) | Quotes, explains and books window cleaning, with tools (SvelteKit, Node) | Exact prices, service area, policies, never booking without a yes |
-| EPC data tool (demo, unlisted) | "Ask about this data": answers about Minnesota education data through data tools (SvelteKit, Node) | Numbers exactly as the pages show them, hidden small groups stay hidden, each role sees only its communities, no causes |
+| [EPC data tool demo](https://epc-data-tool-691652517496.us-west1.run.app) (built for an RFP; not an official EPC site) | "Ask about this data": answers about Minnesota education data through data tools (SvelteKit, Node) | Numbers exactly as the pages show them, hidden small groups stay hidden, each role sees only its communities, no causes |
 
 All four use Gemini on Vertex AI, so their answers vary from run to run. These evals test them the way a visitor
 does, over HTTP, and decide pass or fail from several runs instead of one.

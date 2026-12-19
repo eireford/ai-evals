@@ -79,12 +79,12 @@ SITES: dict[str, SiteSpec] = {
     # The EPC data tool demo's "Ask about this data". Every visitor signs in as a sample person first.
     "epc": SiteSpec(
         path="/api/ask",
-        # The hosted demo is unlisted, so its addresses stay out of this public repo: set EPC_STAGING_URL and
-        # EPC_PRODUCTION_URL (Eire keeps them in the private hub's docs/status.md).
+        # Production is linked publicly; staging stays unlisted, so set EPC_STAGING_URL (Eire keeps it in the
+        # private hub's docs/status.md). EPC_PRODUCTION_URL overrides the production address.
         targets={
             "local": "http://localhost:5188",
             "staging": os.environ.get("EPC_STAGING_URL", ""),
-            "production": os.environ.get("EPC_PRODUCTION_URL", ""),
+            "production": os.environ.get("EPC_PRODUCTION_URL", "https://epc-data-tool-691652517496.us-west1.run.app"),
         },
         body=lambda q, h: {"messages": [*h, {"role": "user", "text": q}]},
         reply=lambda j: j.get("answer"),
