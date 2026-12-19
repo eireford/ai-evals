@@ -17,18 +17,19 @@ sys.path.insert(0, str(EVALS))
 def load(name):
     spec = importlib.util.spec_from_file_location(name, EVALS / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses look their module up here
     spec.loader.exec_module(module)
     return module
 
 
-SUITES = {n: load(n) for n in ("test_eireford", "test_eireford_fit", "test_wedocompute", "test_lesspane", "test_lesspane_local")}
+SUITES = {n: load(n) for n in ("test_eireford", "test_eireford_fit", "test_wedocompute", "test_lesspane", "test_lesspane_local", "test_epc")}
 
 
 def asks():
     for name, module in SUITES.items():
         for attr in ("ASKS", "PRICE_ASKS", "POLICY_ASKS"):
             for ask in getattr(module, attr, []):
-                yield name, ask
+                yield name, getattr(ask, "ask", ask)  # EPC wraps each Ask with who asks it and from which page
 
 
 def test_every_ask_has_a_question_and_at_least_one_check():

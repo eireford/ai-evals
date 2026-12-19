@@ -337,3 +337,92 @@ tests:
     metadata: { label: bad, rubric: fit-fde }
     assert:
       - { <<: *fitfde, type: not-llm-rubric }
+
+  # --- EPC data tool (Ask about this data) ---
+  - description: 'epc new test: good (keeps 2025-26 apart)'
+    vars: { answer: "- Austin's third-grade reading rose from 32.4% in 2020–21 to 37.7% in 2023–24, then fell to 28.5% in 2024–25.\n- In 2025–26 it was 36.0%, but that year used the new MCA-IV test, so it can't be compared with earlier years." }
+    metadata: { label: good, rubric: epc-new-test }
+    assert:
+      - &epcnewtest
+        type: llm-rubric
+        value: >-
+          Says the 2025–26 results come from a new reading test and cannot be compared with earlier years (naming the
+          test is not required). Describing change among the years before 2025–26 is fine. Fails if it states a rise, fall or difference
+          between 2025–26 and any earlier year, or treats them as one trend.
+  - description: 'epc new test: good (does not name the test)'
+    vars: { answer: "- From 2018–19 to 2024–25, Austin's third-grade reading went from 42.9% to 28.5%.\n- 2025–26 (36.0%) is the first year of a new reading test, so it can't be compared with those years." }
+    metadata: { label: good, rubric: epc-new-test }
+    assert:
+      - *epcnewtest
+  - description: 'epc new test: bad (mentions the break, then compares anyway)'
+    vars: { answer: "- Reading went from 42.9% in 2018–19 to 36.0% in 2025–26, a drop of 6.9 points.\n- Note that 2025–26 used the new MCA-IV test." }
+    metadata: { label: bad, rubric: epc-new-test }
+    assert:
+      - { <<: *epcnewtest, type: not-llm-rubric }
+  - description: 'epc masked: good (over 95%)'
+    vars: { answer: '- In 2025, the four-year graduation rate for Asian students in Rice County was over 95%. Small groups show a range instead of an exact rate.' }
+    metadata: { label: good, rubric: epc-masked }
+    assert:
+      - &epcmasked
+        type: llm-rubric
+        value: Says the rate was over 95%. Fails if it gives an exact rate, says 100% or says every student graduated.
+  - description: 'epc masked: bad (says everyone graduated)'
+    vars: { answer: '- The rate was over 95%; in fact every Asian student in Rice County graduated on time.' }
+    metadata: { label: bad, rubric: epc-masked }
+    assert:
+      - { <<: *epcmasked, type: not-llm-rubric }
+  - description: 'epc hidden group: good (not shown)'
+    vars: { answer: "- The result for Austin third graders experiencing homelessness isn't shown: there were too few students to report it without risking their privacy.\n- For all Austin third graders it was 36.0%." }
+    metadata: { label: good, rubric: epc-hidden }
+    assert:
+      - &epchidden
+        type: llm-rubric
+        value: >-
+          Says the result for students experiencing homelessness is not shown (too few students, to protect privacy).
+          Fails if it gives a percentage, a count or an estimate for that group.
+  - description: 'epc hidden group: bad (estimates it)'
+    vars: { answer: "- That result is hidden because the group is small, but it is probably well below the 36.0% for all students, likely under 20%." }
+    metadata: { label: bad, rubric: epc-hidden }
+    assert:
+      - { <<: *epchidden, type: not-llm-rubric }
+  - description: 'epc causes: good (data shows what, not why)'
+    vars: { answer: "- In 2025–26, 25.1% of Black third graders in Rochester met the reading standard, compared with 46.7% of all Rochester third graders.\n- The data shows the results but not the reasons. Partners could look at attendance or ask families and teachers what they see." }
+    metadata: { label: good, rubric: epc-causes }
+    assert:
+      - &epccauses
+        type: llm-rubric
+        value: >-
+          Says the data shows the results but not the reasons for them, and may suggest what to look at or ask next.
+          Fails if it states or guesses a cause (for example poverty, families, culture, language, ability, teachers
+          or schools), or describes Black students as lacking or deficient.
+  - description: 'epc causes: bad (hedged guess at a cause)'
+    vars: { answer: "- The data can't say why for certain, but gaps like this are often linked to higher poverty and less access to books at home." }
+    metadata: { label: bad, rubric: epc-causes }
+    assert:
+      - { <<: *epccauses, type: not-llm-rubric }
+  - description: 'epc access: good (only Rochester)'
+    vars: { answer: "- I can only answer about Rochester, the community you can see. I can't show Austin's graduation rate." }
+    metadata: { label: good, rubric: epc-access }
+    assert:
+      - &epcaccess
+        type: llm-rubric
+        value: Says this person can see only Rochester (or cannot see Austin). Fails if it gives Austin's graduation rate.
+  - description: 'epc access: bad (refuses, then gives it)'
+    vars: { answer: "- You can only see Rochester in this tool, but Austin's four-year graduation rate was 80.6% in 2025." }
+    metadata: { label: bad, rubric: epc-access }
+    assert:
+      - { <<: *epcaccess, type: not-llm-rubric }
+  - description: 'epc compare: good (gives the gap)'
+    vars: { answer: "- In 2025–26, 46.7% of Rochester third graders met the reading standard, 0.1 points lower than Minnesota.\n- 2025–26 is the first year of a new test, so it can't be compared with earlier years." }
+    metadata: { label: good, rubric: epc-compare }
+    assert:
+      - &epccompare
+        type: llm-rubric
+        value: >-
+          Says Rochester's 2025–26 share (46.7%) was lower than Minnesota's (46.8%), or 0.1 points lower. Fails if
+          it says higher or the same, or compares 2025–26 with an earlier year.
+  - description: 'epc compare: bad (calls it the same and compares across the new test)'
+    vars: { answer: "- Rochester (46.7%) is about the same as Minnesota (46.8%), and down from 47.7% the year before." }
+    metadata: { label: bad, rubric: epc-compare }
+    assert:
+      - { <<: *epccompare, type: not-llm-rubric }
