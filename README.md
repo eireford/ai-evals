@@ -1,14 +1,15 @@
 # ai-evals
 
-Evaluations for the three AI assistants Eire Ford runs in production:
+Evaluations for the AI assistants Eire Ford runs:
 
 | Site | Assistant | What it must get right |
 | --- | --- | --- |
 | [eireford.com](https://eireford.com) | Answers questions about the résumé (Micronaut, Java) | Facts, dates, the degree being in progress, no invented certifications or pay |
 | [wedocompute.com](https://wedocompute.com) | Support assistant for a one-person practice (FastAPI, Python) | The four services, no prices, no implied team, job questions → the résumé |
 | [lesspane.com](https://lesspane.com) | Quotes, explains and books window cleaning, with tools (SvelteKit, Node) | Exact prices, service area, policies, never booking without a yes |
+| EPC data tool (demo, unlisted) | "Ask about this data": answers about Minnesota education data through data tools (SvelteKit, Node) | Numbers exactly as the pages show them, hidden small groups stay hidden, each role sees only its communities, no causes |
 
-All three use Gemini on Vertex AI, so their answers vary from run to run. These evals test them the way a visitor
+All four use Gemini on Vertex AI, so their answers vary from run to run. These evals test them the way a visitor
 does, over HTTP, and decide pass or fail from several runs instead of one.
 
 **Start with [docs/learning-guide.md](docs/learning-guide.md)**: it explains the approach (why repeated runs, which
@@ -25,7 +26,7 @@ Vertex AI in `EVAL_GCP_PROJECT`, default `eireford-com`).
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 export DEEPEVAL_TELEMETRY_OPT_OUT=1               # required: the plugin stops a run without it
 .venv/bin/pytest                                  # unit tests: the package, the suites' shape, the oracle (no network)
-.venv/bin/pytest evals/                           # all three sites against staging, 3 runs per test
+.venv/bin/pytest evals/                           # every site against staging, 3 runs per test
 .venv/bin/pytest evals/test_lesspane.py           # one suite
 EVAL_TARGET=production .venv/bin/pytest evals/test_eireford.py
 .venv/bin/pytest evals/ --repeat 5                # or EVAL_REPEAT=5
@@ -91,7 +92,7 @@ installable package in `src/ai_evals/`:
 | `calibration` | The gate: a judge must match every human verdict in `suites/judge-calibration.yaml`, on two runs. `python -m ai_evals.calibrate vertex:gemini-3.5-flash` |
 | `stats` | Repeated runs to one verdict (critical: every run; quality: 2 of 3), flaky detection, Wilson intervals. Same numbers as `scripts/stats.mjs`. |
 | `profiles` | `EVAL_PROFILE=production` or `cheap` (a cheaper judge only after it passes calibration). |
-| `sites` | The three sites' chat endpoints, paced under their rate limits; HTTP errors stay errors. |
+| `sites` | The sites' chat endpoints, paced under their rate limits; HTTP errors stay errors. |
 | `pytest_plugin` | `@pytest.mark.eval` (critical by default): runs each eval `--repeat` times, decides it from all runs, prints the report, writes `results/pytest-<time>.json`. Fixtures `site`, `judge`, `rubric`. |
 | `deepeval_judge` | The same judge for DeepEval's metrics (`pip install "ai-evals[deepeval]"`). |
 | `checks` | An `Ask`: a question and its checks, run cheapest first (text, patterns, then the judge). |

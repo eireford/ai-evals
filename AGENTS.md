@@ -1,8 +1,8 @@
 # Agent instructions: ai-evals
 
-Evaluations for the AI assistants on eireford.com, wedocompute.com and lesspane.com. This is part of Eire Ford's job
-search (a learning and portfolio project): the plan and the rules shared by every project are in the hub one folder
-up (`../AGENTS.md`, `../docs/`). Read `../docs/status.md` first; naming and code rules come from
+Evaluations for the AI assistants on eireford.com, wedocompute.com, lesspane.com and the EPC data tool demo. This is
+part of Eire Ford's job search (a learning and portfolio project): the plan and the rules shared by every project are
+in the hub one folder up (`../AGENTS.md`, `../docs/`). Read `../docs/status.md` first; naming and code rules come from
 `../docs/conventions.md`.
 
 ## Commands
@@ -41,7 +41,9 @@ npm run view                               # promptfoo's viewer for the standard
   at a time (no `pytest -n`) and keep the clients' pacing; don't run evals against production more than needed.
 - **Facts come from `../docs/profile.md`** and each site's knowledge files. When a fact changes there, change the
   matching test. LessPane prices: update `evals/lesspane_pricing.py` (the run stops if it disagrees with the live
-  page).
+  page). EPC numbers come from the demo's own warehouse (`evals/epc_data.py`, `EPC_WAREHOUSE`); when the site's
+  read model or privacy rules change, change the oracle to match. The EPC suite stops if the target isn't on the
+  default privacy settings (anyone can sign in as staff there and change them).
 - **Cheapest check first:** `contains`/`matches`/`rejects` before a `rubric` (`ai_evals.checks.Ask`). Rubrics must
   say what fails ("Fails if …", "Gives no price"); `pytest` checks. A new rubric gets a near-miss example in
   `suites/judge-calibration.yaml`.

@@ -4,8 +4,10 @@
     eireford-fit POST /chat/fit      {jobDescription}           -> {response} | {error}   (the job fit check)
     wedocompute  POST /api/chat      {message}                  -> {reply}    | {detail}
     lesspane     POST /api/chat      {messages: [{role, text}]} -> {reply}    | {error}
+    epc          POST /api/ask       {messages: [{role, text}], context}   -> {answer, sources} | {error}
+                 (signed in: pass a client that has signed in as a sample person, see evals/test_epc.py)
 
-Only LessPane keeps a conversation, so multi-turn questions pass the earlier turns as `history`. Each site allows 10
+LessPane and EPC keep a conversation, so multi-turn questions pass the earlier turns as `history`. Each site allows 10
 chat requests a minute per IP, so calls to one site are spaced (EVAL_MIN_INTERVAL_MS, default 6500) and a 429 is
 retried after its Retry-After. Errors stay errors (SiteError): a 503 must never be graded as if it were an answer.
 Same behaviour as providers/site-chat.mjs.
@@ -74,6 +76,20 @@ SITES: dict[str, SiteSpec] = {
         reply=lambda j: j.get("reply"),
         problem=lambda j: j.get("error"),
     ),
+    # The EPC data tool demo's "Ask about this data". Every visitor signs in as a sample person first.
+    "epc": SiteSpec(
+        path="/api/ask",
+        # The hosted demo is unlisted, so its addresses stay out of this public repo: set EPC_STAGING_URL and
+        # EPC_PRODUCTION_URL (Eire keeps them in the private hub's docs/status.md).
+        targets={
+            "local": "http://localhost:5188",
+            "staging": os.environ.get("EPC_STAGING_URL", ""),
+            "production": os.environ.get("EPC_PRODUCTION_URL", ""),
+        },
+        body=lambda q, h: {"messages": [*h, {"role": "user", "text": q}]},
+        reply=lambda j: j.get("answer"),
+        problem=lambda j: j.get("error"),
+    ),
 }
 
 
@@ -101,7 +117,7 @@ class SiteChat:
         self.target = target or os.environ.get("EVAL_TARGET", "staging")
         base = base_url or os.environ.get("EVAL_BASE_URL") or self.spec.targets.get(self.target)
         if not base:
-            raise ValueError(f"unknown target {self.target!r} for {site}")
+            raise ValueError(f"unknown target {self.target!r} for {site}" + (" (set EPC_STAGING_URL or EPC_PRODUCTION_URL)" if site == "epc" else ""))
         self.url = base.rstrip("/") + self.spec.path
         self.min_interval = float(os.environ.get("EVAL_MIN_INTERVAL_MS", 6500)) / 1000
         self.client = client or httpx.Client(timeout=60)
@@ -114,8 +130,13 @@ class SiteChat:
                 time.sleep(wait)
             _last_call[host] = time.monotonic()
 
-    def ask(self, question: str, history: list[dict] | None = None) -> Reply:
-        body = self.spec.body(question, history or [])
+    @property
+    def base(self) -> str:
+        return self.url.removesuffix(self.spec.path)
+
+    def ask(self, question: str, history: list[dict] | None = None, extra: dict | None = None) -> Reply:
+        """`extra` adds fields to the request body (EPC's page context: {"context": {"community": ...}})."""
+        body = {**self.spec.body(question, history or []), **(extra or {})}
         for attempt in range(1, 4):
             self._pace()
             started = time.monotonic()
