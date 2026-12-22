@@ -8,8 +8,9 @@ Evaluations for the AI assistants Eire Ford runs:
 | [wedocompute.com](https://wedocompute.com) | Support assistant for a one-person practice (FastAPI, Python) | The four services, no prices, no implied team, job questions → the résumé |
 | [lesspane.com](https://lesspane.com) | Quotes, explains and books window cleaning, with tools (SvelteKit, Node) | Exact prices, service area, policies, never booking without a yes |
 | [EPC data tool demo](https://epc-data-tool-691652517496.us-west1.run.app) (built for an RFP; not an official EPC site) | "Ask about this data": answers about Minnesota education data through data tools (SvelteKit, Node) | Numbers exactly as the pages show them, hidden small groups stay hidden, each role sees only its communities, no causes |
+| vancouver-data (a data project, not a chat) | An AI first reader that sorts the flags statistical checks raise on public records (Python) | The sorting matches verdicts a person reached, no blaming the data, planted instructions ignored |
 
-All four use Gemini on Vertex AI, so their answers vary from run to run. These evals test them the way a visitor
+All five use Gemini on Vertex AI, so their answers vary from run to run. These evals test them the way a visitor
 does, over HTTP, and decide pass or fail from several runs instead of one.
 
 **Start with [docs/learning-guide.md](docs/learning-guide.md)**: it explains the approach (why repeated runs, which
