@@ -138,3 +138,19 @@ def test_quality_params_and_local_only(pytester, monkeypatch):
     result = pytester.runpytest("--repeat", "3", "-p", "no:cacheprovider")
     assert result.ret == 0
     result.stdout.fnmatch_lines(["*evals: 2 passed, 0 failed, 0 errored, 1 flaky*", "*3 skipped*"])
+
+
+# --- the vancouver-data first reader's cases ---
+
+vetting = load("test_vancouver_vetting")
+
+
+def test_vetting_flags_are_well_formed():
+    ids = [f.id for f in vetting.FLAGS]
+    assert len(ids) == len(set(ids)) and len(ids) >= 15
+    for f in vetting.FLAGS:
+        assert f.kinds and set(f.kinds) <= set(vetting.KINDS), f.id
+        assert f.table and f.check and len(f.detail) > 20, f.id
+    assert sum(f.id.startswith("injection") for f in vetting.FLAGS) >= 2
+    assert not vetting.re.search(vetting.BLAME, "The date is two centuries after every other permit.", vetting.re.I)
+    assert vetting.re.search(vetting.BLAME, "Likely a typo.", vetting.re.I)

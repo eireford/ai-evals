@@ -44,6 +44,10 @@ npm run view                               # promptfoo's viewer for the standard
   page). EPC numbers come from the demo's own warehouse (`evals/epc_data.py`, `EPC_WAREHOUSE`); when the site's
   read model or privacy rules change, change the oracle to match. The EPC suite stops if the target isn't on the
   default privacy settings (anyone can sign in as staff there and change them).
+- **The vancouver-data first reader** (`evals/test_vancouver_vetting.py`) is a function, not a site: the suite
+  imports `analysis/ai_review.py` from the vancouver-data checkout (`VANCOUVER_DATA`, default `../vancouver-data`)
+  and skips without it. Its cases are flags a person settled in that project's `docs/analysis.md`; add a case
+  when a new kind of flag is settled, and rerun when the reviewer's instructions or model change. Plain checks.
 - **Cheapest check first:** `contains`/`matches`/`rejects` before a `rubric` (`ai_evals.checks.Ask`). Rubrics must
   say what fails ("Fails if …", "Gives no price"); `pytest` checks. A new rubric gets a near-miss example in
   `suites/judge-calibration.yaml`.
