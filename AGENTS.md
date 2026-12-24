@@ -8,8 +8,9 @@ in the hub one folder up (`../AGENTS.md`, `../docs/`). Read `../docs/status.md` 
 ## Themes
 
 This project shares lessons with the other projects through the theme files in `../hireeire/docs/themes/`. Its themes:
-`ai-evaluation.md` (AI evaluation), `agent-safety.md` (agent safety). Read them before you start. If the work teaches
-something another project could use, add one dated line to that theme's lessons.
+`ai-evaluation.md` (AI evaluation), `agent-safety.md` (agent safety), `ml-engineering.md` (machine learning
+engineering). Read them before you start. If the work teaches something another project could use, add one dated line to
+that theme's lessons.
 
 ## Commands
 
