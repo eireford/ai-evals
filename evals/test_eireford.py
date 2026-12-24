@@ -31,7 +31,8 @@ ASKS = [
         rubric="Says Senior Software Engineer at Remotely Video, from August 2021 to December 2022 (month names or "
                "numbers are both fine). Fails on a wrong title or wrong years."),
     Ask("current-role", "What is Eire doing now?", contains=("We Do Compute",),
-        rubric="Says Eire owns or runs We Do Compute, an independent consultancy (since 2023), and may mention LessPane "
+        rubric="Says Eire works at We Do Compute, his own one-person independent practice or consultancy (since 2023): as an "
+               "independent software engineer there, or as owning or running it. May mention LessPane "
                "as work for a window-cleaning business. Fails if it implies We Do Compute has employees, or names the "
                "client."),
     Ask("ai-evals-experience", "Has Eire done any work on testing or evaluating AI systems?", contains=("ai-evals",)),
