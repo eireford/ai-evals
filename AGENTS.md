@@ -5,6 +5,12 @@ part of Eire Ford's job search (a learning and portfolio project): the plan and 
 in the hub one folder up (`../AGENTS.md`, `../docs/`). Read `../docs/status.md` first; naming and code rules come from
 `../docs/conventions.md`.
 
+## Themes
+
+This project shares lessons with the other projects through the theme files in `../hireeire/docs/themes/`. Its themes:
+`ai-evaluation.md` (AI evaluation), `agent-safety.md` (agent safety). Read them before you start. If the work teaches
+something another project could use, add one dated line to that theme's lessons.
+
 ## Commands
 
 Python 3.12+ for the suites (`.venv`, from `requirements-dev.txt`); Node 22.22+ only for the standard suite
