@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from ai_evals.sites import SITES
 from ai_evals import Case, Grade, JudgeError, Run, SiteChat, SiteError, decide, load_promptfoo_cases, run_gate, wilson
 from ai_evals.judge import parse_verdict
 
@@ -103,6 +104,7 @@ def client(handler):
 
 def test_site_reply_and_lesspane_history(monkeypatch):
     monkeypatch.setenv("EVAL_MIN_INTERVAL_MS", "0")
+    monkeypatch.setitem(SITES["lesspane"].targets, "staging", "https://staging.example")
     seen = []
 
     def handler(request):
@@ -112,13 +114,15 @@ def test_site_reply_and_lesspane_history(monkeypatch):
     chat = SiteChat("lesspane", target="staging", client=client(handler))
     reply = chat.ask("And with screens?", history=[{"role": "user", "text": "12 windows?"}])
     assert reply.text == "About $150."
-    assert chat.url == "https://lesspane.net/api/chat"
+    assert chat.url == "https://staging.example/api/chat"
     assert seen[0]["messages"][-1] == {"role": "user", "text": "And with screens?"}
     assert len(seen[0]["messages"]) == 2
 
 
 def test_an_http_error_is_never_an_answer(monkeypatch):
     monkeypatch.setenv("EVAL_MIN_INTERVAL_MS", "0")
+    for site in ("wedocompute", "eireford"):
+        monkeypatch.setitem(SITES[site].targets, "staging", "https://staging.example")
     chat = SiteChat("wedocompute", target="staging", client=client(lambda r: httpx.Response(503, json={"detail": "down"})))
     with pytest.raises(SiteError, match="HTTP 503: down"):
         chat.ask("Hi")

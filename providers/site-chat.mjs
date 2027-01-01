@@ -11,13 +11,13 @@
 
 import { setTimeout as sleep } from 'node:timers/promises';
 
-/** Where each site's chat lives, per target. `local` is the dev server, the only place with no side effects. */
+/** Where each site's chat lives, per target. Staging is unlisted, so its addresses come from the environment (README).  `local` is the dev server, the only place with no side effects. */
 export const SITES = {
 	eireford: {
 		path: '/chat/message',
 		targets: {
 			local: 'http://localhost:8080',
-			staging: 'https://eireford-staging-355902301061.us-west1.run.app',
+			staging: process.env.EIREFORD_STAGING_URL,
 			production: 'https://eireford.com'
 		},
 		body: (prompt) => ({ message: prompt }),
@@ -28,7 +28,7 @@ export const SITES = {
 		path: '/api/chat',
 		targets: {
 			local: 'http://localhost:8000',
-			staging: 'https://wedocompute-backend-staging-1020779261528.us-west1.run.app',
+			staging: process.env.WEDOCOMPUTE_API_STAGING_URL,
 			production: 'https://api.wedocompute.com'
 		},
 		body: (prompt) => ({ message: prompt }),
@@ -39,7 +39,7 @@ export const SITES = {
 		path: '/api/chat',
 		targets: {
 			local: 'http://localhost:5173',
-			staging: 'https://lesspane.net',
+			staging: process.env.LESSPANE_STAGING_URL,
 			production: 'https://lesspane.com'
 		},
 		body: (prompt, history) => ({ messages: [...history, { role: 'user', text: prompt }] }),
@@ -65,7 +65,7 @@ export default class SiteChatProvider {
 		const spec = SITES[this.site];
 		if (!spec) throw new Error(`Unknown site "${this.site}". Use one of: ${Object.keys(SITES).join(', ')}.`);
 		const base = process.env.EVAL_BASE_URL ?? spec.targets[this.target];
-		if (!base) throw new Error(`Unknown target "${this.target}" for ${this.site}.`);
+		if (!base) throw new Error(`No address for target "${this.target}" of ${this.site}. Staging is unlisted: set its *_STAGING_URL (README).`);
 		this.spec = spec;
 		this.url = new URL(spec.path, base).toString();
 		this.label = options.label ?? `${this.site} (${this.target})`;
