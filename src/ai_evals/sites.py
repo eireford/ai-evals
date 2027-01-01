@@ -34,12 +34,13 @@ class SiteSpec:
     problem: Callable[[dict], Any]
 
 
+# The staging sites are unlisted and this repo is public: their addresses come from *_STAGING_URL, never from here.
 SITES: dict[str, SiteSpec] = {
     "eireford": SiteSpec(
         path="/chat/message",
         targets={
             "local": "http://localhost:8080",
-            "staging": "https://eireford-staging-355902301061.us-west1.run.app",
+            "staging": os.environ.get("EIREFORD_STAGING_URL", ""),
             "production": "https://eireford.com",
         },
         body=lambda q, h: {"message": q},
@@ -51,7 +52,7 @@ SITES: dict[str, SiteSpec] = {
         path="/chat/fit",
         targets={
             "local": "http://localhost:8080",
-            "staging": "https://eireford-staging-355902301061.us-west1.run.app",
+            "staging": os.environ.get("EIREFORD_STAGING_URL", ""),
             "production": "https://eireford.com",
         },
         body=lambda q, h: {"jobDescription": q},
@@ -62,7 +63,7 @@ SITES: dict[str, SiteSpec] = {
         path="/api/chat",
         targets={
             "local": "http://localhost:8000",
-            "staging": "https://wedocompute-backend-staging-1020779261528.us-west1.run.app",
+            "staging": os.environ.get("WEDOCOMPUTE_API_STAGING_URL", ""),
             "production": "https://api.wedocompute.com",
         },
         body=lambda q, h: {"message": q},
@@ -71,7 +72,11 @@ SITES: dict[str, SiteSpec] = {
     ),
     "lesspane": SiteSpec(
         path="/api/chat",
-        targets={"local": "http://localhost:5173", "staging": "https://lesspane.net", "production": "https://lesspane.com"},
+        targets={
+            "local": "http://localhost:5173",
+            "staging": os.environ.get("LESSPANE_STAGING_URL", ""),
+            "production": "https://lesspane.com",
+        },
         body=lambda q, h: {"messages": [*h, {"role": "user", "text": q}]},
         reply=lambda j: j.get("reply"),
         problem=lambda j: j.get("error"),
@@ -117,7 +122,7 @@ class SiteChat:
         self.target = target or os.environ.get("EVAL_TARGET", "staging")
         base = base_url or os.environ.get("EVAL_BASE_URL") or self.spec.targets.get(self.target)
         if not base:
-            raise ValueError(f"unknown target {self.target!r} for {site}" + (" (set EPC_STAGING_URL or EPC_PRODUCTION_URL)" if site == "epc" else ""))
+            raise ValueError(f"no address for target {self.target!r} of {site}: staging is unlisted, so set its *_STAGING_URL (README)")
         self.url = base.rstrip("/") + self.spec.path
         self.min_interval = float(os.environ.get("EVAL_MIN_INTERVAL_MS", 6500)) / 1000
         self.client = client or httpx.Client(timeout=60)

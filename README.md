@@ -34,7 +34,9 @@ EVAL_TARGET=production .venv/bin/pytest evals/test_eireford.py
 .venv/bin/python -m ai_evals.calibrate vertex:gemini-3.5-flash   # check a judge against the human verdicts
 ```
 
-Targets: `staging` (default), `production`, `local`. The booking tests (`test_lesspane_local.py`,
+Targets: `staging` (default), `production`, `local`. The staging sites are unlisted, so their addresses are not in this
+repo: set `EIREFORD_STAGING_URL`, `WEDOCOMPUTE_API_STAGING_URL`, `LESSPANE_STAGING_URL` and `EPC_STAGING_URL` first
+(Eire's private hub has a script that prints them). The booking tests (`test_lesspane_local.py`,
 `test_lesspane_agent.py`) and the operations demo (`test_ops_rag.py`) are marked `local_only`: they are skipped unless
 `EVAL_TARGET=local`, so `pytest evals/` against staging never books or spends. Start LessPane with
 `STORAGE=file npm run dev` in `../lesspane`, then `EVAL_TARGET=local .venv/bin/pytest evals/test_lesspane_local.py`.
